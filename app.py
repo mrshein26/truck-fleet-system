@@ -13,16 +13,41 @@ from openpyxl.worksheet.pagebreak import Break
 from datetime import date, datetime
 import io
 import os
+import base64
 import subprocess
 import tempfile
 import json
+
+
+# ---------------------------------------------------------
+# Logo Helper (Auto-detects logo.png / logo.jpg)
+# ---------------------------------------------------------
+def get_logo_path():
+    for fname in ["logo.png", "logo.jpg", "logo.jpeg", "IMG_5608.jpeg"]:
+        if os.path.exists(fname):
+            return fname
+    return None
+
+
+def get_logo_base64(path):
+    if not path or not os.path.exists(path):
+        return None
+    ext = os.path.splitext(path)[1].lower().lstrip(".")
+    mime = "image/png" if ext == "png" else "image/jpeg"
+    with open(path, "rb") as f:
+        b64 = base64.b64encode(f.read()).decode("utf-8")
+    return f"data:{mime};base64,{b64}"
+
+
+LOGO_PATH = get_logo_path()
+LOGO_DATA_URI = get_logo_base64(LOGO_PATH)
 
 # ---------------------------------------------------------
 # Page Configuration & Enterprise SaaS Styling
 # ---------------------------------------------------------
 st.set_page_config(
     page_title="Genius Truck Portal — Cloud Enterprise Fleet System",
-    page_icon="🚛",
+    page_icon=LOGO_PATH if LOGO_PATH else "🚛",
     layout="wide",
     initial_sidebar_state="expanded"
 )
@@ -128,6 +153,48 @@ st.markdown("""
         width: 100% !important;
     }
 
+    /* Standard Centered Login Card Styling */
+    .login-header-card {
+        background: #FFFFFF;
+        border: 1px solid #E2E8F0;
+        border-radius: 14px;
+        padding: 24px 24px 20px 24px;
+        box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
+        text-align: center;
+        margin-bottom: 14px;
+    }
+    .login-logo-img {
+        width: 82px;
+        height: 82px;
+        object-fit: cover;
+        border-radius: 50%;
+        border: 2px solid #E2E8F0;
+        background-color: #FFFFFF;
+        margin-bottom: 10px;
+        box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+    }
+    .sidebar-brand-wrap {
+        display: flex;
+        align-items: center;
+        gap: 11px;
+        margin-bottom: 6px;
+    }
+    .sidebar-logo-img {
+        width: 44px;
+        height: 44px;
+        object-fit: cover;
+        border-radius: 50%;
+        border: 1.5px solid #334155;
+        background-color: #FFFFFF;
+        flex-shrink: 0;
+    }
+    .sidebar-brand-title {
+        font-size: 1.15rem;
+        font-weight: 700;
+        color: #F8FAFC;
+        line-height: 1.25;
+    }
+
     .kpi-card {
         background: #FFFFFF;
         border: 1px solid #E2E8F0;
@@ -205,7 +272,7 @@ st.markdown("""
 
 
 # ---------------------------------------------------------
-# Authentication Gate (admin, user01, user02...)
+# Authentication Gate (Standard Width Card + Custom Logo)
 # ---------------------------------------------------------
 def check_authentication():
     if "authenticated_user" not in st.session_state:
@@ -221,25 +288,39 @@ def check_authentication():
     }
     users_dict = dict(st.secrets.get("users", default_users))
 
-    col_l, col_m, col_r = st.columns([1, 1.15, 1])
-    with col_m:
-        st.markdown("<br><br>", unsafe_allow_html=True)
-        st.markdown("""
-        <div class="section-box" style="text-align:center;">
-            <h2 style="margin-bottom:4px;">🚛 Genius Truck Portal</h2>
-            <p style="color:#64748B; font-size:0.9rem; margin-bottom:0;">Enterprise Fleet Trip, Expense & Payroll System</p>
-        </div>
-        """, unsafe_allow_html=True)
+    # Constrain login container to standard 440px width
+    st.markdown("""
+    <style>
+        div[data-testid="stAppViewContainer"] section.main > div.block-container {
+            max-width: 440px !important;
+            padding-top: 3.5rem !important;
+            padding-bottom: 2rem !important;
+        }
+    </style>
+    """, unsafe_allow_html=True)
 
-        with st.form("login_form"):
-            u_in = st.text_input("Username", placeholder="admin / user01 / user02").strip().lower()
-            p_in = st.text_input("Password", type="password", placeholder="••••••••")
-            if st.form_submit_button("🔐 Sign In to Genius Truck Portal", use_container_width=True):
-                if u_in in users_dict and str(users_dict[u_in]) == p_in:
-                    st.session_state["authenticated_user"] = u_in
-                    st.rerun()
-                else:
-                    st.error("Username သို့မဟုတ် Password မှားယွင်းနေပါသည်။")
+    if LOGO_DATA_URI:
+        logo_html = f'<img src="{LOGO_DATA_URI}" class="login-logo-img" alt="Genius Truck Portal Logo"/>'
+    else:
+        logo_html = '<div style="font-size:2.6rem; margin-bottom:6px;">🚛</div>'
+
+    st.markdown(f"""
+    <div class="login-header-card">
+        {logo_html}
+        <h2 style="margin:0 0 4px 0; font-size:1.55rem; font-weight:800; color:#0F172A;">Genius Truck Portal</h2>
+        <p style="color:#64748B; font-size:0.86rem; margin:0;">Enterprise Fleet Trip, Expense & Payroll System</p>
+    </div>
+    """, unsafe_allow_html=True)
+
+    with st.form("login_form"):
+        u_in = st.text_input("Username", placeholder="admin / user01 / user02").strip().lower()
+        p_in = st.text_input("Password", type="password", placeholder="••••••••")
+        if st.form_submit_button("🔐 Sign In to Genius Truck Portal", use_container_width=True):
+            if u_in in users_dict and str(users_dict[u_in]) == p_in:
+                st.session_state["authenticated_user"] = u_in
+                st.rerun()
+            else:
+                st.error("Username သို့မဟုတ် Password မှားယွင်းနေပါသည်။")
     return False
 
 
@@ -1461,7 +1542,7 @@ def convert_excel_bytes_to_pdf(xlsx_bytes, base_filename):
 
 
 # ---------------------------------------------------------
-# Sidebar Navigation & Context Selectors (Role-Based)
+# Sidebar Navigation & Context Selectors (Role-Based + Logo)
 # ---------------------------------------------------------
 vehicles_df = load_vehicles_df()
 routes_df = load_routes_df()
@@ -1472,7 +1553,15 @@ is_admin = (current_user == "admin")
 role_badge = "ADMIN" if is_admin else "STAFF"
 
 with st.sidebar:
-    st.markdown("## 🚛 **Genius Truck Portal**")
+    if LOGO_DATA_URI:
+        st.markdown(f"""
+        <div class="sidebar-brand-wrap">
+            <img src="{LOGO_DATA_URI}" class="sidebar-logo-img" alt="Logo"/>
+            <div class="sidebar-brand-title">Genius Truck Portal</div>
+        </div>
+        """, unsafe_allow_html=True)
+    else:
+        st.markdown("## 🚛 **Genius Truck Portal**")
     st.caption(f"User: `{current_user}` ({role_badge}) | Cloud DB")
     st.divider()
 
