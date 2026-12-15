@@ -21,7 +21,7 @@ import json
 # Page Configuration & Enterprise SaaS Styling
 # ---------------------------------------------------------
 st.set_page_config(
-    page_title="FleetOS Pro — Cloud Enterprise Fleet System",
+    page_title="Genius Truck Portal — Cloud Enterprise Fleet System",
     page_icon="🚛",
     layout="wide",
     initial_sidebar_state="expanded"
@@ -213,7 +213,7 @@ def check_authentication():
         st.markdown("<br><br>", unsafe_allow_html=True)
         st.markdown("""
         <div class="section-box" style="text-align:center;">
-            <h2 style="margin-bottom:4px;">🚛 FleetOS Pro</h2>
+            <h2 style="margin-bottom:4px;">🚛 Genius Truck Portal</h2>
             <p style="color:#64748B; font-size:0.9rem; margin-bottom:0;">Enterprise Fleet Trip, Expense & Payroll Portal</p>
         </div>
         """, unsafe_allow_html=True)
@@ -221,7 +221,7 @@ def check_authentication():
         with st.form("login_form"):
             u_in = st.text_input("Username", placeholder="admin / user01 / user02").strip().lower()
             p_in = st.text_input("Password", type="password", placeholder="••••••••")
-            if st.form_submit_button("🔐 Sign In to FleetOS Pro", use_container_width=True):
+            if st.form_submit_button("🔐 Sign In to Genius Truck Portal", use_container_width=True):
                 if u_in in users_dict and str(users_dict[u_in]) == p_in:
                     st.session_state["authenticated_user"] = u_in
                     st.rerun()
@@ -1459,7 +1459,7 @@ is_admin = (current_user == "admin")
 role_badge = "ADMIN" if is_admin else "STAFF"
 
 with st.sidebar:
-    st.markdown("## 🚛 **FleetOS Pro**")
+    st.markdown("## 🚛 **Genius Truck Portal**")
     st.caption(f"User: `{current_user}` ({role_badge}) | Cloud DB")
     st.divider()
 
