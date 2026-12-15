@@ -115,6 +115,19 @@ st.markdown("""
         color: #F8FAFC !important;
     }
 
+    /* Center Table Headers across Dataframes & Data Editors */
+    div[data-testid="stDataFrame"] [role="columnheader"],
+    div[data-testid="stDataEditor"] [role="columnheader"] {
+        text-align: center !important;
+        justify-content: center !important;
+    }
+    div[data-testid="stDataFrame"] [role="columnheader"] > div,
+    div[data-testid="stDataEditor"] [role="columnheader"] > div {
+        justify-content: center !important;
+        text-align: center !important;
+        width: 100% !important;
+    }
+
     .kpi-card {
         background: #FFFFFF;
         border: 1px solid #E2E8F0;
@@ -214,7 +227,7 @@ def check_authentication():
         st.markdown("""
         <div class="section-box" style="text-align:center;">
             <h2 style="margin-bottom:4px;">🚛 Genius Truck Portal</h2>
-            <p style="color:#64748B; font-size:0.9rem; margin-bottom:0;">Enterprise Fleet Trip, Expense & Payroll Portal</p>
+            <p style="color:#64748B; font-size:0.9rem; margin-bottom:0;">Enterprise Fleet Trip, Expense & Payroll System</p>
         </div>
         """, unsafe_allow_html=True)
 
@@ -843,7 +856,7 @@ def add_driver_payslip_sheet(wb, payslips):
         ws.merge_cells(start_row=cur_r, start_column=1, end_row=cur_r, end_column=7)
         c_h = ws.cell(
             row=cur_r, column=1,
-            value=f"FLEET OPERATIONS  |  DRIVER PAY SLIP ({p['month']})  |  Slip #{p['slip_no']}"
+            value=f"GENIUS TRUCK PORTAL  |  DRIVER PAY SLIP ({p['month']})  |  Slip #{p['slip_no']}"
         )
         c_h.font = f_banner
         c_h.fill = fill_navy
@@ -1555,7 +1568,10 @@ def get_fleet_summary_df(m_yr):
             "Owner Net Balance": net_b,
             "Margin %": margin
         })
-    return pd.DataFrame(rows)
+    df_res = pd.DataFrame(rows)
+    if not df_res.empty:
+        df_res.insert(0, "Sr. No.", range(1, len(df_res) + 1))
+    return df_res
 
 
 # =========================================================
@@ -1650,6 +1666,7 @@ if nav_page == "📊 Executive Dashboard" and is_admin:
         use_container_width=True,
         hide_index=True,
         column_config={
+            "Sr. No.": st.column_config.NumberColumn("Sr. No.", width="small"),
             "Gross Income": st.column_config.NumberColumn(format="%d MMK"),
             "Diesel Cost": st.column_config.NumberColumn(format="%d MMK"),
             "Driver Net Pay": st.column_config.NumberColumn(format="%d MMK"),
@@ -1729,13 +1746,17 @@ elif nav_page == "🚛 Daily Operations":
             "Base Rate": 0, "Fuel Extra": 0, "Empty": 0, "Empty Night": 0,
             "Night Over": 0, "Day Over": 0, "Diesel": 0, "Driver Comm.": 0, "Remark": ""
         }])
+    db_trips_view = db_trips.copy()
+    db_trips_view.insert(0, "Sr. No.", range(1, len(db_trips_view) + 1))
 
     st.markdown('<div class="section-box"><div class="section-header">📅 နေ့စဉ် ခရီးစဉ်မှတ်တမ်းဇယား (Daily Trip Log)</div>', unsafe_allow_html=True)
-    edited_t = st.data_editor(
-        db_trips,
+    edited_t_raw = st.data_editor(
+        db_trips_view,
         num_rows="dynamic",
         use_container_width=True,
+        hide_index=True,
         column_config={
+            "Sr. No.": st.column_config.NumberColumn("Sr. No.", disabled=True, width="small"),
             "Date": st.column_config.DateColumn("Date", format="DD-MM-YYYY", required=True),
             "Status": st.column_config.SelectboxColumn("Status", options=["Trip", "Maintenance", "Off/Leave"], required=True),
             "Route (Warehouse)": st.column_config.TextColumn("Route (Warehouse)", width="medium"),
@@ -1751,11 +1772,12 @@ elif nav_page == "🚛 Daily Operations":
         },
         key=f"trips_ed_{selected_vehicle}_{month_year}"
     )
+    edited_t = edited_t_raw.drop(columns=["Sr. No."], errors="ignore")
 
     if len(edited_t) > 0:
         with st.expander("✏️ Edit / Delete Selected Trip Line", expanded=False):
             trip_row_labels = [
-                f"Line {idx + 1}: {r.get('Date', '')} | {r.get('Status', '')} | {r.get('Route (Warehouse)', '') or '(No Route)'} (Base: {safe_int(r.get('Base Rate', 0), 0):,})"
+                f"Sr. {idx + 1}: {r.get('Date', '')} | {r.get('Status', '')} | {r.get('Route (Warehouse)', '') or '(No Route)'} (Base: {safe_int(r.get('Base Rate', 0), 0):,})"
                 for idx, r in edited_t.iterrows()
             ]
             sel_trip_idx = st.selectbox("Select Trip Line to Edit", options=list(range(len(edited_t))), format_func=lambda i: trip_row_labels[i], key=f"sel_edit_trip_{selected_vehicle}_{month_year}")
@@ -1796,13 +1818,13 @@ elif nav_page == "🚛 Daily Operations":
                         "Diesel": ed_diesel, "Driver Comm.": ed_comm, "Remark": ed_rem
                     }
                     save_trips_for_vehicle_month(month_year, selected_vehicle, driver_input, updated_df)
-                    st.toast(f"Line {sel_trip_idx + 1} ကို ပြင်ဆင်ပြီးပါပြီ!", icon="✅")
+                    st.toast(f"Sr. {sel_trip_idx + 1} ကို ပြင်ဆင်ပြီးပါပြီ!", icon="✅")
                     st.rerun()
 
                 if delete_btn:
                     updated_df = edited_t.drop(edited_t.index[sel_trip_idx]).reset_index(drop=True)
                     save_trips_for_vehicle_month(month_year, selected_vehicle, driver_input, updated_df)
-                    st.toast(f"Line {sel_trip_idx + 1} ကို ဖျက်လိုက်ပါပြီ!", icon="🗑️")
+                    st.toast(f"Sr. {sel_trip_idx + 1} ကို ဖျက်လိုက်ပါပြီ!", icon="🗑️")
                     st.rerun()
     st.markdown("</div>", unsafe_allow_html=True)
 
@@ -1846,11 +1868,16 @@ elif nav_page == "🚛 Daily Operations":
             db_exp = pd.DataFrame([{
                 "Date": date.today(), "Category": "Repair/Service", "Description": "", "Voucher No.": "", "Amount": 0
             }])
-        edited_e = st.data_editor(
-            db_exp,
+        db_exp_view = db_exp.copy()
+        db_exp_view.insert(0, "Sr. No.", range(1, len(db_exp_view) + 1))
+
+        edited_e_raw = st.data_editor(
+            db_exp_view,
             num_rows="dynamic",
             use_container_width=True,
+            hide_index=True,
             column_config={
+                "Sr. No.": st.column_config.NumberColumn("Sr. No.", disabled=True, width="small"),
                 "Date": st.column_config.DateColumn("Date", format="DD-MM-YYYY"),
                 "Category": st.column_config.SelectboxColumn("Category", options=["Repair/Service", "Spare Parts/Tyre", "YCDC/Gate Fee", "Other Expense"]),
                 "Description": st.column_config.TextColumn("Description"),
@@ -1859,10 +1886,12 @@ elif nav_page == "🚛 Daily Operations":
             },
             key=f"exp_ed_{selected_vehicle}_{month_year}"
         )
+        edited_e = edited_e_raw.drop(columns=["Sr. No."], errors="ignore")
+
         if len(edited_e) > 0:
             with st.expander("✏️ Edit / Delete Selected Voucher Line", expanded=False):
                 exp_row_labels = [
-                    f"Voucher {idx + 1}: {r.get('Date', '')} | {r.get('Description', '') or '(No Desc)'} ({safe_int(r.get('Amount', 0), 0):,} MMK)"
+                    f"Sr. {idx + 1}: {r.get('Date', '')} | {r.get('Description', '') or '(No Desc)'} ({safe_int(r.get('Amount', 0), 0):,} MMK)"
                     for idx, r in edited_e.iterrows()
                 ]
                 sel_exp_idx = st.selectbox("Select Voucher Line", options=list(range(len(edited_e))), format_func=lambda i: exp_row_labels[i], key=f"sel_edit_exp_{selected_vehicle}_{month_year}")
@@ -1995,11 +2024,15 @@ elif nav_page == "🗂️ Fleet & Rate Master" and is_admin:
                         st.toast(f"ယာဉ်အမှတ် {nv_no.strip()} ထည့်သွင်းပြီးပါပြီ!", icon="✅")
                         st.rerun()
 
-        edited_v_master = st.data_editor(
-            vehicles_df,
+        veh_view = vehicles_df.copy()
+        veh_view.insert(0, "Sr. No.", range(1, len(veh_view) + 1))
+        edited_v_raw = st.data_editor(
+            veh_view,
             num_rows="dynamic",
             use_container_width=True,
+            hide_index=True,
             column_config={
+                "Sr. No.": st.column_config.NumberColumn("Sr. No.", disabled=True, width="small"),
                 "Vehicle No.": st.column_config.TextColumn("Vehicle No.", required=True),
                 "Vehicle Type": st.column_config.TextColumn("Vehicle Type"),
                 "Owner Name": st.column_config.TextColumn("Owner Name"),
@@ -2008,6 +2041,7 @@ elif nav_page == "🗂️ Fleet & Rate Master" and is_admin:
             },
             key="master_veh_editor"
         )
+        edited_v_master = edited_v_raw.drop(columns=["Sr. No."], errors="ignore")
         if not edited_v_master.equals(vehicles_df):
             save_vehicles_df(edited_v_master)
             st.toast("ယာဉ်စာရင်းနှင့် လစာနှုန်းထား ချက်ချင်း Updated ဖြစ်ပါပြီ!", icon="✅")
@@ -2016,8 +2050,8 @@ elif nav_page == "🗂️ Fleet & Rate Master" and is_admin:
         if len(vehicles_df) > 0:
             with st.expander("✏️ Edit / Delete Vehicle & Driver Salary", expanded=False):
                 v_labels = [
-                    f"{r['Vehicle No.']} | Driver: {r['Default Driver'] or '-'} (Salary: {safe_int(r['Basic Salary'], 0):,} MMK)"
-                    for _, r in vehicles_df.iterrows()
+                    f"Sr. {idx + 1}: {r['Vehicle No.']} | Driver: {r['Default Driver'] or '-'} (Salary: {safe_int(r['Basic Salary'], 0):,} MMK)"
+                    for idx, r in vehicles_df.iterrows()
                 ]
                 sel_v_idx = st.selectbox("Select Vehicle to Edit", options=list(range(len(vehicles_df))), format_func=lambda i: v_labels[i], key="sel_v_master_edit")
                 v_sel_row = vehicles_df.iloc[sel_v_idx]
@@ -2072,11 +2106,15 @@ elif nav_page == "🗂️ Fleet & Rate Master" and is_admin:
                         st.toast("လမ်းကြောင်းအသစ် ထည့်သွင်းပြီးပါပြီ!", icon="✅")
                         st.rerun()
 
-        edited_r_master = st.data_editor(
-            routes_df,
+        route_view = routes_df.copy()
+        route_view.insert(0, "Sr. No.", range(1, len(route_view) + 1))
+        edited_r_raw = st.data_editor(
+            route_view,
             num_rows="dynamic",
             use_container_width=True,
+            hide_index=True,
             column_config={
+                "Sr. No.": st.column_config.NumberColumn("Sr. No.", disabled=True, width="small"),
                 "Route Name": st.column_config.TextColumn("Route Name", required=True),
                 "Base Rate": st.column_config.NumberColumn("Base Rate", min_value=0, step=5000, format="%d"),
                 "Fuel Extra": st.column_config.NumberColumn("Fuel Extra", min_value=0, step=5000, format="%d"),
@@ -2084,6 +2122,7 @@ elif nav_page == "🗂️ Fleet & Rate Master" and is_admin:
             },
             key="master_route_editor"
         )
+        edited_r_master = edited_r_raw.drop(columns=["Sr. No."], errors="ignore")
         if not edited_r_master.equals(routes_df):
             save_routes_df(edited_r_master)
             st.toast("လမ်းကြောင်းနှုန်းထား ချက်ချင်း Updated ဖြစ်ပါပြီ!", icon="✅")
@@ -2092,8 +2131,8 @@ elif nav_page == "🗂️ Fleet & Rate Master" and is_admin:
         if len(routes_df) > 0:
             with st.expander("✏️ Edit / Delete Warehouse Route Rate", expanded=False):
                 r_labels = [
-                    f"{r['Route Name']} (Base: {safe_int(r['Base Rate'], 0):,} | Fuel: {safe_int(r['Fuel Extra'], 0):,})"
-                    for _, r in routes_df.iterrows()
+                    f"Sr. {idx + 1}: {r['Route Name']} (Base: {safe_int(r['Base Rate'], 0):,} | Fuel: {safe_int(r['Fuel Extra'], 0):,})"
+                    for idx, r in routes_df.iterrows()
                 ]
                 sel_r_idx = st.selectbox("Select Route to Edit", options=list(range(len(routes_df))), format_func=lambda i: r_labels[i], key="sel_r_master_edit")
                 r_sel_row = routes_df.iloc[sel_r_idx]
@@ -2146,11 +2185,15 @@ elif nav_page == "🗂️ Fleet & Rate Master" and is_admin:
                     st.toast("ကားပြင်စရိတ် Preset အသစ် ထည့်သွင်းပြီးပါပြီ!", icon="✅")
                     st.rerun()
 
-    edited_ep_master = st.data_editor(
-        exp_presets_df,
+    ep_view = exp_presets_df.copy()
+    ep_view.insert(0, "Sr. No.", range(1, len(ep_view) + 1))
+    edited_ep_raw = st.data_editor(
+        ep_view,
         num_rows="dynamic",
         use_container_width=True,
+        hide_index=True,
         column_config={
+            "Sr. No.": st.column_config.NumberColumn("Sr. No.", disabled=True, width="small"),
             "Preset Name": st.column_config.TextColumn("Preset Name", required=True),
             "Category": st.column_config.SelectboxColumn("Category", options=["Repair/Service", "Spare Parts/Tyre", "YCDC/Gate Fee", "Other Expense"]),
             "Description": st.column_config.TextColumn("Description"),
@@ -2158,6 +2201,7 @@ elif nav_page == "🗂️ Fleet & Rate Master" and is_admin:
         },
         key="master_exp_preset_editor"
     )
+    edited_ep_master = edited_ep_raw.drop(columns=["Sr. No."], errors="ignore")
     if not edited_ep_master.equals(exp_presets_df):
         save_expense_presets_df(edited_ep_master)
         st.toast("ကားပြင်စရိတ် ပုံသေနှုန်းထား ချက်ချင်း Updated ဖြစ်ပါပြီ!", icon="✅")
@@ -2166,8 +2210,8 @@ elif nav_page == "🗂️ Fleet & Rate Master" and is_admin:
     if len(exp_presets_df) > 0:
         with st.expander("✏️ Edit / Delete Expense Preset", expanded=False):
             ep_labels = [
-                f"{r['Preset Name']} ({safe_int(r['Default Amount'], 0):,} MMK)"
-                for _, r in exp_presets_df.iterrows()
+                f"Sr. {idx + 1}: {r['Preset Name']} ({safe_int(r['Default Amount'], 0):,} MMK)"
+                for idx, r in exp_presets_df.iterrows()
             ]
             sel_ep_idx = st.selectbox("Select Expense Preset to Edit", options=list(range(len(exp_presets_df))), format_func=lambda i: ep_labels[i], key="sel_ep_master_edit")
             ep_sel_row = exp_presets_df.iloc[sel_ep_idx]
