@@ -153,26 +153,7 @@ st.markdown("""
         width: 100% !important;
     }
 
-    /* Standard Centered Login Card Styling */
-    .login-header-card {
-        background: #FFFFFF;
-        border: 1px solid #E2E8F0;
-        border-radius: 14px;
-        padding: 24px 24px 20px 24px;
-        box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
-        text-align: center;
-        margin-bottom: 14px;
-    }
-    .login-logo-img {
-        width: 82px;
-        height: 82px;
-        object-fit: cover;
-        border-radius: 50%;
-        border: 2px solid #E2E8F0;
-        background-color: #FFFFFF;
-        margin-bottom: 10px;
-        box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
-    }
+    /* Sidebar Brand Logo + Title */
     .sidebar-brand-wrap {
         display: flex;
         align-items: center;
@@ -272,7 +253,7 @@ st.markdown("""
 
 
 # ---------------------------------------------------------
-# Authentication Gate (Standard Width Card + Custom Logo)
+# Authentication Gate (Compact 380px Single Card + Logo)
 # ---------------------------------------------------------
 def check_authentication():
     if "authenticated_user" not in st.session_state:
@@ -288,31 +269,73 @@ def check_authentication():
     }
     users_dict = dict(st.secrets.get("users", default_users))
 
-    # Constrain login container to standard 440px width
+    # Strict 380px single centered card layout
     st.markdown("""
     <style>
-        div[data-testid="stAppViewContainer"] section.main > div.block-container {
-            max-width: 440px !important;
-            padding-top: 3.5rem !important;
-            padding-bottom: 2rem !important;
+        header[data-testid="stHeader"] {
+            background: transparent !important;
+        }
+        [data-testid="stAppViewContainer"] .main .block-container,
+        [data-testid="stMainBlockContainer"] {
+            max-width: 390px !important;
+            width: 390px !important;
+            margin: 0 auto !important;
+            padding-top: 4.5rem !important;
+            padding-left: 1rem !important;
+            padding-right: 1rem !important;
+        }
+        div[data-testid="stForm"] {
+            background-color: #FFFFFF !important;
+            border: 1px solid #E2E8F0 !important;
+            border-radius: 14px !important;
+            padding: 28px 26px 26px 26px !important;
+            box-shadow: 0 6px 20px rgba(15, 23, 42, 0.06) !important;
+        }
+        div[data-testid="stFormSubmitButton"] > button {
+            background-color: #1D63B8 !important;
+            color: #FFFFFF !important;
+            border: none !important;
+            border-radius: 8px !important;
+            font-weight: 600 !important;
+            padding: 0.55rem 1rem !important;
+            margin-top: 6px !important;
+        }
+        div[data-testid="stFormSubmitButton"] > button:hover {
+            background-color: #1E40AF !important;
+        }
+        div[data-testid="stFormSubmitButton"] > button p {
+            color: #FFFFFF !important;
+            font-weight: 600 !important;
+        }
+        .login-logo-box {
+            text-align: center;
+            margin-bottom: 14px;
+            padding-bottom: 14px;
+            border-bottom: 1px solid #F1F5F9;
+        }
+        .login-logo-box img {
+            width: 96px;
+            height: 96px;
+            object-fit: contain;
+            margin-bottom: 8px;
         }
     </style>
     """, unsafe_allow_html=True)
 
     if LOGO_DATA_URI:
-        logo_html = f'<img src="{LOGO_DATA_URI}" class="login-logo-img" alt="Genius Truck Portal Logo"/>'
+        logo_html = f'<img src="{LOGO_DATA_URI}" alt="Genius Truck Portal Logo"/>'
     else:
-        logo_html = '<div style="font-size:2.6rem; margin-bottom:6px;">🚛</div>'
-
-    st.markdown(f"""
-    <div class="login-header-card">
-        {logo_html}
-        <h2 style="margin:0 0 4px 0; font-size:1.55rem; font-weight:800; color:#0F172A;">Genius Truck Portal</h2>
-        <p style="color:#64748B; font-size:0.86rem; margin:0;">Enterprise Fleet Trip, Expense & Payroll System</p>
-    </div>
-    """, unsafe_allow_html=True)
+        logo_html = '<div style="font-size:3rem; margin-bottom:6px;">🚛</div>'
 
     with st.form("login_form"):
+        st.markdown(f"""
+        <div class="login-logo-box">
+            {logo_html}
+            <h2 style="margin:0 0 4px 0; font-size:1.45rem; font-weight:800; color:#0F172A;">Genius Truck Portal</h2>
+            <p style="color:#64748B; font-size:0.82rem; margin:0;">Enterprise Fleet Trip, Expense & Payroll System</p>
+        </div>
+        """, unsafe_allow_html=True)
+
         u_in = st.text_input("Username", placeholder="admin / user01 / user02").strip().lower()
         p_in = st.text_input("Password", type="password", placeholder="••••••••")
         if st.form_submit_button("🔐 Sign In to Genius Truck Portal", use_container_width=True):
