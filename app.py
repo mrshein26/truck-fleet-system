@@ -1297,7 +1297,7 @@ def populate_vehicle_sheet(ws, veh, m_yr, owner, driver, trips_df, exp_df, basic
 
     ws.print_area = f"A1:P{exp_tot_r}"
     col_widths = {
-        1: 5, 2: 11.5, 3: 12, 4: 21, 5: 11, 6: 10.5, 7: 11.5,
+        1: 8, 2: 11.5, 3: 12, 4: 21, 5: 11, 6: 10.5, 7: 11.5,
         8: 10, 9: 10.5, 10: 10, 11: 10, 12: 12.5, 13: 11, 14: 12.5, 15: 11.5, 16: 22
     }
     for ci, w in col_widths.items():
