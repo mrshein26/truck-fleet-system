@@ -279,8 +279,13 @@ def check_authentication():
         [data-testid="stMainBlockContainer"] {
             max-width: 390px !important;
             width: 390px !important;
+            min-height: 92vh !important;
+            display: flex !important;
+            flex-direction: column !important;
+            justify-content: center !important;
             margin: 0 auto !important;
-            padding-top: 4.5rem !important;
+            padding-top: 1rem !important;
+            padding-bottom: 1rem !important;
             padding-left: 1rem !important;
             padding-right: 1rem !important;
         }
@@ -308,16 +313,22 @@ def check_authentication():
             font-weight: 600 !important;
         }
         .login-logo-box {
-            text-align: center;
+            text-align: center !important;
             margin-bottom: 14px;
             padding-bottom: 14px;
             border-bottom: 1px solid #F1F5F9;
+        }
+        .login-logo-box h2 {
+            text-align: center !important;
+            padding: 0 !important;
+            margin: 0 0 4px 0 !important;
         }
         .login-logo-box img {
             width: 96px;
             height: 96px;
             object-fit: contain;
-            margin-bottom: 8px;
+            margin: 0 auto 8px auto;
+            display: block;
         }
     </style>
     """, unsafe_allow_html=True)
