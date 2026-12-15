@@ -295,6 +295,7 @@ def check_authentication():
             border-radius: 14px !important;
             padding: 28px 26px 26px 26px !important;
             box-shadow: 0 6px 20px rgba(15, 23, 42, 0.06) !important;
+            margin-top: 15vh !important;
         }
         div[data-testid="stFormSubmitButton"] > button {
             background-color: #1D63B8 !important;
