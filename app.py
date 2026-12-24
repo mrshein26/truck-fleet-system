@@ -2839,4 +2839,307 @@ elif nav_page == "Fleet & Rate Master" and is_admin:
                             conn = get_conn()
                             try:
                                 cur = conn.cursor()
-                                cur
+                                cur.execute("""
+                                    INSERT INTO expense_presets (preset_name, category, description, default_amount)
+                                    VALUES (%s, %s, %s, %s)
+                                    ON CONFLICT (preset_name) DO UPDATE SET
+                                        category = EXCLUDED.category,
+                                        description = EXCLUDED.description,
+                                        default_amount = EXCLUDED.default_amount
+                                """, (nep_name.strip(), nep_cat, nep_desc.strip() or nep_name.strip(), float(nep_amt)))
+                                conn.commit()
+                                cur.close()
+                            except Exception:
+                                conn.rollback()
+                                raise
+                            finally:
+                                release_conn(conn)
+                            st.toast("ကားပြင်စရိတ် Preset အသစ် ထည့်သွင်းပြီးပါပြီ!")
+                            st.rerun()
+
+            if exp_search.strip():
+                q_e = exp_search.strip().lower()
+                exp_display_df = exp_presets_df[
+                    exp_presets_df["Preset Name"].astype(str).str.lower().str.contains(q_e)
+                    | exp_presets_df["Category"].astype(str).str.lower().str.contains(q_e)
+                    | exp_presets_df["Description"].astype(str).str.lower().str.contains(q_e)
+                ].copy()
+            else:
+                exp_display_df = exp_presets_df.copy()
+
+            ep_view = exp_display_df.copy()
+            ep_view.insert(0, "Sr. No.", range(1, len(ep_view) + 1))
+
+            if exp_search.strip():
+                st.dataframe(
+                    ep_view,
+                    use_container_width=True,
+                    hide_index=True,
+                    column_config={
+                        "Sr. No.": st.column_config.NumberColumn("Sr. No.", width="small"),
+                        "Default Amount": st.column_config.NumberColumn("Default Amount (MMK)", format="localized"),
+                    }
+                )
+            else:
+                edited_ep_raw = st.data_editor(
+                    ep_view,
+                    num_rows="dynamic",
+                    use_container_width=True,
+                    hide_index=True,
+                    column_config={
+                        "Sr. No.": st.column_config.NumberColumn("Sr. No.", disabled=True, width="small"),
+                        "Preset Name": st.column_config.TextColumn("Preset Name", required=True),
+                        "Category": st.column_config.SelectboxColumn("Category", options=["Repair/Service", "Spare Parts/Tyre", "YCDC/Gate Fee", "Other Expense"]),
+                        "Description": st.column_config.TextColumn("Description"),
+                        "Default Amount": st.column_config.NumberColumn("Default Amount (MMK)", min_value=0, step=1000, format="localized"),
+                    },
+                    key="master_exp_preset_editor"
+                )
+                edited_ep_master = edited_ep_raw.drop(columns=["Sr. No."], errors="ignore")
+                if not edited_ep_master.equals(exp_presets_df):
+                    save_expense_presets_df(edited_ep_master)
+                    st.toast("ကားပြင်စရိတ် ပုံသေနှုန်းထား ချက်ချင်း Updated ဖြစ်ပါပြီ!")
+                    st.rerun()
+
+            if len(exp_presets_df) > 0:
+                with st.expander("Edit / Delete Expense Preset", expanded=False):
+                    ep_labels = [
+                        f"Sr. {idx + 1}: {r['Preset Name']} ({safe_int(r['Default Amount'], 0):,} MMK)"
+                        for idx, r in exp_presets_df.iterrows()
+                    ]
+                    sel_ep_idx = st.selectbox("Select Expense Preset to Edit", options=list(range(len(exp_presets_df))), format_func=lambda i: ep_labels[i], key="sel_ep_master_edit")
+                    ep_sel_row = exp_presets_df.iloc[sel_ep_idx]
+                    with st.form(f"edit_ep_master_form_{sel_ep_idx}"):
+                        eep1, eep2 = st.columns([2, 1])
+                        eep_name = eep1.text_input("Preset Name", value=str(ep_sel_row["Preset Name"]))
+                        cat_opts = ["Repair/Service", "Spare Parts/Tyre", "YCDC/Gate Fee", "Other Expense"]
+                        cur_ep_cat = str(ep_sel_row["Category"] or "Repair/Service")
+                        eep_cat = eep2.selectbox("Category", options=cat_opts, index=cat_opts.index(cur_ep_cat) if cur_ep_cat in cat_opts else 0)
+                        eep3, eep4 = st.columns([2, 1])
+                        eep_desc = eep3.text_input("Default Description", value=str(ep_sel_row["Description"] or ""))
+                        eep_amt = eep4.number_input("Default Amount (MMK)", min_value=0, step=1000, value=safe_int(ep_sel_row["Default Amount"], 0))
+                        epb1, epb2 = st.columns([3, 1])
+                        up_ep = epb1.form_submit_button("Update Expense Preset Immediately", use_container_width=True)
+                        del_ep = epb2.form_submit_button("Delete", use_container_width=True)
+                        if up_ep and eep_name.strip():
+                            up_epdf = exp_presets_df.copy()
+                            up_epdf.iloc[sel_ep_idx] = {"Preset Name": eep_name.strip(), "Category": eep_cat, "Description": eep_desc.strip(), "Default Amount": eep_amt}
+                            save_expense_presets_df(up_epdf)
+                            st.toast("ကားပြင်စရိတ် Preset Updated ဖြစ်ပါပြီ!")
+                            st.rerun()
+                        if del_ep:
+                            up_epdf = exp_presets_df.drop(exp_presets_df.index[sel_ep_idx]).reset_index(drop=True)
+                            save_expense_presets_df(up_epdf)
+                            st.toast("Preset ကို ဖျက်လိုက်ပါပြီ!")
+                            st.rerun()
+
+
+# =========================================================
+# PAGE 4: REPORTS & EXPORT (Modern SaaS Uniform Layout)
+# =========================================================
+elif nav_page == "Reports & Export":
+    st.markdown(f"""
+    <div style="display:flex; align-items:center; justify-content:space-between; background:#FFFFFF; border:1px solid #E2E8F0; border-radius:12px; padding:16px 22px; margin-bottom:20px; box-shadow:0 2px 6px rgba(15,23,42,0.03);">
+        <div style="display:flex; align-items:center; gap:14px;">
+            <div style="background:#EFF6FF; border:1px solid #BFDBFE; width:44px; height:44px; border-radius:10px; display:flex; align-items:center; justify-content:center; color:#2563EB; flex-shrink:0;">
+                <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                    <polyline points="14 2 14 8 20 8"/>
+                    <line x1="16" y1="13" x2="8" y2="13"/>
+                    <line x1="16" y1="17" x2="8" y2="17"/>
+                    <line x1="10" y1="9" x2="8" y2="9"/>
+                </svg>
+            </div>
+            <div>
+                <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                    <span style="font-size:1.3rem; font-weight:800; color:#0F172A; line-height:1.2;">A4 Print-Ready Reports & Export</span>
+                    <span style="background:#EFF6FF; color:#1D4ED8; border:1px solid #BFDBFE; padding:2px 10px; border-radius:999px; font-weight:700; font-size:0.78rem;">{month_year}</span>
+                </div>
+                <div style="font-size:0.84rem; color:#64748B; margin-top:4px;">
+                    လက်ရှိရွေးချယ်ထားသော ယာဉ် <b style="color:#0F172A;">{selected_vehicle}</b> အတွက် ခရီးစဉ်စာရင်းချုပ် သီးသန့်၊ Pay Slip သီးသန့် (သို့မဟုတ်) ၂ မျိုးတွဲ ဖိုင်များကို စိတ်ကြိုက်ခွဲထုတ်နိုင်ပါသည်
+                </div>
+            </div>
+        </div>
+    </div>
+    """, unsafe_allow_html=True)
+
+    m_clean = month_year.replace("/", "-")
+    c1, c2, c3 = st.columns(3, gap="medium")
+
+    with c1:
+        with st.container(border=True):
+            st.markdown(f"""
+            <div class="report-card-title">
+                <span class="report-num-badge">01</span> Trip & Expense Report
+            </div>
+            <div class="report-card-desc">
+                <b>{selected_vehicle}</b> ({veh_type}) ၏ နေ့စဉ်ခရီးစဉ်ဇယား၊ ကားပြင်စရိတ်နှင့် Owner Net Balance စာရင်းချုပ် <b>(A4 Landscape သီးသန့်)</b>။
+            </div>
+            <div style="height:56px;"></div>
+            <hr class="report-divider"/>
+            """, unsafe_allow_html=True)
+
+            trip_only_xlsx = build_fleet_workbook_from_db(
+                month_year, target_veh=selected_vehicle, include_trip_sheets=True, include_payslips=False
+            )
+            trip_only_name = f"{selected_vehicle}_{m_clean}_Trip_Expense_Report"
+
+            st.download_button(
+                label="Download Excel (.xlsx)",
+                data=trip_only_xlsx,
+                file_name=f"{trip_only_name}.xlsx",
+                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                use_container_width=True
+            )
+            if st.button("Generate PDF", key="btn_pdf_trip_only", use_container_width=True):
+                with st.spinner("Generating Trip Report PDF..."):
+                    try:
+                        pdf_b1 = convert_excel_bytes_to_pdf(trip_only_xlsx, trip_only_name)
+                        st.download_button(
+                            label="Save Trip Report PDF",
+                            data=pdf_b1,
+                            file_name=f"{trip_only_name}.pdf",
+                            mime="application/pdf",
+                            key="dl_pdf_trip_only",
+                            use_container_width=True
+                        )
+                    except Exception as e:
+                        st.error(f"PDF Error: {e}")
+
+    with c2:
+        with st.container(border=True):
+            st.markdown("""
+            <div class="report-card-title">
+                <span class="report-num-badge">02</span> Driver Pay Slips
+            </div>
+            <div class="report-card-desc">
+                ကားအမြတ်စာရင်း မပါဝင်ဘဲ ယာဉ်မောင်းလစာနှင့် လမ်းကြောင်းအလိုက် ကော်မရှင်အသေးစိတ် <b>Pay Slip သီးသန့်</b> (A4 Portrait)။
+            </div>
+            """, unsafe_allow_html=True)
+
+            st.markdown('<div style="background:#F8FAFC; border:1px solid #E2E8F0; border-radius:8px; padding:4px 10px; margin-bottom:4px;">', unsafe_allow_html=True)
+            ps_scope = st.radio(
+                "Pay Slip Scope",
+                options=[f"Single Driver ({selected_vehicle})", "All Drivers (2 per page)"],
+                horizontal=True,
+                label_visibility="collapsed",
+                key="ps_scope_radio"
+            )
+            st.markdown('</div><hr class="report-divider"/>', unsafe_allow_html=True)
+
+            is_single_ps = ps_scope.startswith("Single")
+            ps_target = selected_vehicle if is_single_ps else None
+            ps_name = f"{selected_vehicle}_{m_clean}_PaySlip" if is_single_ps else f"All_Drivers_{m_clean}_PaySlips"
+
+            ps_only_xlsx = build_fleet_workbook_from_db(
+                month_year, target_veh=ps_target, include_trip_sheets=False, include_payslips=True
+            )
+
+            st.download_button(
+                label="Download Excel (.xlsx)",
+                data=ps_only_xlsx,
+                file_name=f"{ps_name}.xlsx",
+                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                use_container_width=True
+            )
+            if st.button("Generate PDF", key="btn_pdf_ps_only", use_container_width=True):
+                with st.spinner("Generating Pay Slip PDF..."):
+                    try:
+                        pdf_b2 = convert_excel_bytes_to_pdf(ps_only_xlsx, ps_name)
+                        st.download_button(
+                            label="Save Pay Slip PDF",
+                            data=pdf_b2,
+                            file_name=f"{ps_name}.pdf",
+                            mime="application/pdf",
+                            key="dl_pdf_ps_only",
+                            use_container_width=True
+                        )
+                    except Exception as e:
+                        st.error(f"PDF Error: {e}")
+
+    with c3:
+        with st.container(border=True):
+            st.markdown(f"""
+            <div class="report-card-title">
+                <span class="report-num-badge">03</span> Combined Full Report
+            </div>
+            <div class="report-card-desc">
+                <b>{selected_vehicle}</b> အတွက် စာမျက်နှာ (၁) တွင် ခရီးစဉ်နှင့် ပြင်ဆင်စရိတ် စာရင်းချုပ် + စာမျက်နှာ (၂) တွင် ယာဉ်မောင်း Pay Slip <b>၂ မျိုးတွဲဖိုင်</b>။
+            </div>
+            <div style="height:56px;"></div>
+            <hr class="report-divider"/>
+            """, unsafe_allow_html=True)
+
+            comb_xlsx = build_fleet_workbook_from_db(
+                month_year, target_veh=selected_vehicle, include_trip_sheets=True, include_payslips=True
+            )
+            comb_name = f"{selected_vehicle}_{m_clean}_Full_Report_And_PaySlip"
+
+            st.download_button(
+                label="Download Excel (.xlsx)",
+                data=comb_xlsx,
+                file_name=f"{comb_name}.xlsx",
+                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                use_container_width=True
+            )
+            if st.button("Generate PDF", key="btn_pdf_comb", use_container_width=True):
+                with st.spinner("Generating Combined PDF..."):
+                    try:
+                        pdf_b3 = convert_excel_bytes_to_pdf(comb_xlsx, comb_name)
+                        st.download_button(
+                            label="Save Combined PDF",
+                            data=pdf_b3,
+                            file_name=f"{comb_name}.pdf",
+                            mime="application/pdf",
+                            key="dl_pdf_comb",
+                            use_container_width=True
+                        )
+                    except Exception as e:
+                        st.error(f"PDF Error: {e}")
+
+    if is_admin:
+        st.markdown("<div style='height:12px;'></div>", unsafe_allow_html=True)
+        with st.container(border=True):
+            mc_txt, mc_b1, mc_b2 = st.columns([2.2, 1, 1], vertical_alignment="center")
+            with mc_txt:
+                st.markdown(f"""
+                <div style="padding:4px 0;">
+                    <div style="font-size:1.05rem; font-weight:700; color:#0F172A; margin-bottom:4px;">
+                        All-Fleet Consolidated Master Report ({month_year})
+                    </div>
+                    <div style="font-size:0.84rem; color:#64748B;">
+                        ယာဉ်အားလုံး၏ စုစည်းချုပ်ဇယား (<b>Fleet_Summary + Bar Chart</b>)၊ ယာဉ်တစ်စီးချင်းစီ၏ ခရီးစဉ်စာရင်းများနှင့် ယာဉ်မောင်းအားလုံး၏ Pay Slips များ စုစည်းပါဝင်သော Master Workbook ဖိုင်။
+                    </div>
+                </div>
+                """, unsafe_allow_html=True)
+
+            fleet_xlsx = build_fleet_workbook_from_db(
+                month_year, target_veh=None, include_trip_sheets=True, include_payslips=True
+            )
+            fleet_name = f"All_Fleet_Master_Report_{m_clean}"
+
+            with mc_b1:
+                st.download_button(
+                    label="Download Master Excel (.xlsx)",
+                    data=fleet_xlsx,
+                    file_name=f"{fleet_name}.xlsx",
+                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    use_container_width=True
+                )
+            with mc_b2:
+                if st.button("Generate Master PDF", key="btn_pdf_all_fleet", use_container_width=True):
+                    with st.spinner("Generating Master PDF..."):
+                        try:
+                            f_pdf = convert_excel_bytes_to_pdf(fleet_xlsx, fleet_name)
+                            st.download_button(
+                                label="Save Master PDF",
+                                data=f_pdf,
+                                file_name=f"{fleet_name}.pdf",
+                                mime="application/pdf",
+                                key="dl_pdf_all_fleet",
+                                use_container_width=True
+                            )
+                        except Exception as e:
+                            st.error(f"PDF Error: {e}")
+
+        st.markdown("<div style='height:32px;'></div>", unsafe_allow_html=True)
