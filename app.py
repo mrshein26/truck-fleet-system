@@ -115,6 +115,23 @@ st.markdown("""
         font-weight: 600 !important;
     }
 
+    /* Secondary Outlined Buttons in Main Area (Generate PDF, etc.) */
+    .main div[data-testid="stButton"] > button {
+        background-color: #FFFFFF !important;
+        color: #0F172A !important;
+        border: 1px solid #CBD5E1 !important;
+        border-radius: 8px !important;
+        font-weight: 600 !important;
+    }
+    .main div[data-testid="stButton"] > button:hover {
+        background-color: #F8FAFC !important;
+        border-color: #94A3B8 !important;
+    }
+    .main div[data-testid="stButton"] > button p {
+        color: #0F172A !important;
+        font-weight: 600 !important;
+    }
+
     /* Sidebar Dark Navy Theme (Modern SaaS) */
     section[data-testid="stSidebar"] {
         background-color: #0F172A !important;
@@ -363,6 +380,47 @@ st.markdown("""
         margin-bottom: 12px;
         padding-bottom: 8px;
         border-bottom: 1px solid #F1F5F9;
+    }
+
+    /* Reports & Export Cards (Clean Uniform Height & Badges) */
+    .report-num-badge {
+        display: inline-block;
+        background-color: #EFF6FF;
+        color: #2563EB;
+        border: 1px solid #BFDBFE;
+        font-size: 0.78rem;
+        font-weight: 800;
+        padding: 2px 8px;
+        border-radius: 6px;
+        margin-right: 8px;
+        letter-spacing: 0.03em;
+    }
+    .report-card-title {
+        font-size: 1.05rem;
+        font-weight: 700;
+        color: #0F172A;
+        display: flex;
+        align-items: center;
+        margin-bottom: 10px;
+    }
+    .report-card-desc {
+        font-size: 0.86rem;
+        color: #475569;
+        line-height: 1.5;
+        min-height: 66px;
+        margin-bottom: 8px;
+    }
+    .report-divider {
+        border: none;
+        border-top: 1px solid #F1F5F9;
+        margin: 12px 0;
+    }
+    div[data-testid="stVerticalBlockBorderWrapper"] {
+        background-color: #FFFFFF !important;
+        border: 1px solid #E2E8F0 !important;
+        border-radius: 12px !important;
+        padding: 6px 8px !important;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04) !important;
     }
 </style>
 """, unsafe_allow_html=True)
@@ -2614,167 +2672,216 @@ elif nav_page == "🗂️ Fleet & Rate Master" and is_admin:
 
 
 # =========================================================
-# PAGE 4: REPORTS & EXPORT
+# PAGE 4: REPORTS & EXPORT (Modern SaaS Uniform Layout)
 # =========================================================
 elif nav_page == "📄 Reports & Export":
-    st.markdown(f"### 📄 A4 Print-Ready Reports & Export — `{month_year}`")
-    st.caption(f"လက်ရှိရွေးချယ်ထားသော ယာဉ် **{selected_vehicle}** အတွက် ခရီးစဉ်စာရင်းချုပ် သီးသန့်၊ Pay Slip သီးသန့် (သို့မဟုတ်) ၂ မျိုးတွဲ ဖိုင်များကို စိတ်ကြိုက်ခွဲထုတ်နိုင်ပါသည်")
+    # Clean Top Header Card with SVG Document Icon & Billing Period Badge
+    st.markdown(f"""
+    <div style="display:flex; align-items:center; justify-content:space-between; background:#FFFFFF; border:1px solid #E2E8F0; border-radius:12px; padding:16px 22px; margin-bottom:20px; box-shadow:0 2px 6px rgba(15,23,42,0.03);">
+        <div style="display:flex; align-items:center; gap:14px;">
+            <div style="background:#EFF6FF; border:1px solid #BFDBFE; width:44px; height:44px; border-radius:10px; display:flex; align-items:center; justify-content:center; color:#2563EB; flex-shrink:0;">
+                <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                    <polyline points="14 2 14 8 20 8"/>
+                    <line x1="16" y1="13" x2="8" y2="13"/>
+                    <line x1="16" y1="17" x2="8" y2="17"/>
+                    <line x1="10" y1="9" x2="8" y2="9"/>
+                </svg>
+            </div>
+            <div>
+                <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                    <span style="font-size:1.3rem; font-weight:800; color:#0F172A; line-height:1.2;">A4 Print-Ready Reports & Export</span>
+                    <span style="background:#EFF6FF; color:#1D4ED8; border:1px solid #BFDBFE; padding:2px 10px; border-radius:999px; font-weight:700; font-size:0.78rem;">{month_year}</span>
+                </div>
+                <div style="font-size:0.84rem; color:#64748B; margin-top:4px;">
+                    လက်ရှိရွေးချယ်ထားသော ယာဉ် <b style="color:#0F172A;">{selected_vehicle}</b> အတွက် ခရီးစဉ်စာရင်းချုပ် သီးသန့်၊ Pay Slip သီးသန့် (သို့မဟုတ်) ၂ မျိုးတွဲ ဖိုင်များကို စိတ်ကြိုက်ခွဲထုတ်နိုင်ပါသည်
+                </div>
+            </div>
+        </div>
+    </div>
+    """, unsafe_allow_html=True)
 
     m_clean = month_year.replace("/", "-")
-    c1, c2, c3 = st.columns(3)
+    c1, c2, c3 = st.columns(3, gap="medium")
 
+    # -------- Card 01: Trip & Expense Report --------
     with c1:
-        st.markdown(f"""
-        <div class="section-box">
-            <div class="section-header">1️⃣ Single Vehicle Trip & Expense Report Only</div>
-            <p style="font-size:0.86rem; color:#475569; min-height:68px;">
+        with st.container(border=True):
+            st.markdown(f"""
+            <div class="report-card-title">
+                <span class="report-num-badge">01</span> Trip & Expense Report
+            </div>
+            <div class="report-card-desc">
                 <b>{selected_vehicle}</b> ({veh_type}) ၏ နေ့စဉ်ခရီးစဉ်ဇယား၊ ကားပြင်စရိတ်နှင့် Owner Net Balance စာရင်းချုပ် <b>(A4 Landscape သီးသန့်)</b>။
-            </p>
-        </div>
-        """, unsafe_allow_html=True)
+            </div>
+            <div style="height:56px;"></div>
+            <hr class="report-divider"/>
+            """, unsafe_allow_html=True)
 
-        trip_only_xlsx = build_fleet_workbook_from_db(
-            month_year, target_veh=selected_vehicle, include_trip_sheets=True, include_payslips=False
-        )
-        trip_only_name = f"{selected_vehicle}_{m_clean}_Trip_Expense_Report"
+            trip_only_xlsx = build_fleet_workbook_from_db(
+                month_year, target_veh=selected_vehicle, include_trip_sheets=True, include_payslips=False
+            )
+            trip_only_name = f"{selected_vehicle}_{m_clean}_Trip_Expense_Report"
 
-        st.download_button(
-            label="📥 Download Trip Report Excel (.xlsx)",
-            data=trip_only_xlsx,
-            file_name=f"{trip_only_name}.xlsx",
-            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            use_container_width=True
-        )
-        if st.button("📄 Generate Trip Report PDF", key="btn_pdf_trip_only", use_container_width=True):
-            try:
-                pdf_b1 = convert_excel_bytes_to_pdf(trip_only_xlsx, trip_only_name)
-                st.download_button(
-                    label="⬇️ Click to Save Trip Report PDF",
-                    data=pdf_b1,
-                    file_name=f"{trip_only_name}.pdf",
-                    mime="application/pdf",
-                    key="dl_pdf_trip_only",
-                    use_container_width=True
-                )
-            except Exception as e:
-                st.error(f"PDF Error: {e}")
-
-    with c2:
-        st.markdown(f"""
-        <div class="section-box">
-            <div class="section-header">2️⃣ Driver Pay Slips Only (A4 Portrait)</div>
-            <p style="font-size:0.86rem; color:#475569; min-height:68px;">
-                ကားအမြတ်စာရင်း မပါဝင်ဘဲ ယာဉ်မောင်းလစာနှင့် လမ်းကြောင်းအလိုက် ကော်မရှင်အသေးစိတ် <b>Pay Slip သီးသန့်</b> (Viber/WeChat ပို့ရန်)။
-            </p>
-        </div>
-        """, unsafe_allow_html=True)
-
-        ps_scope = st.radio(
-            "Pay Slip Scope",
-            options=[f"Single Driver ({selected_vehicle})", "All Drivers (2 Slips per A4 Page)"],
-            horizontal=True,
-            label_visibility="collapsed",
-            key="ps_scope_radio"
-        )
-        is_single_ps = ps_scope.startswith("Single")
-        ps_target = selected_vehicle if is_single_ps else None
-        ps_name = f"{selected_vehicle}_{m_clean}_PaySlip" if is_single_ps else f"All_Drivers_{m_clean}_PaySlips"
-
-        ps_only_xlsx = build_fleet_workbook_from_db(
-            month_year, target_veh=ps_target, include_trip_sheets=False, include_payslips=True
-        )
-
-        st.download_button(
-            label="📥 Download Pay Slip Excel (.xlsx)",
-            data=ps_only_xlsx,
-            file_name=f"{ps_name}.xlsx",
-            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            use_container_width=True
-        )
-        if st.button("📄 Generate Pay Slip PDF", key="btn_pdf_ps_only", use_container_width=True):
-            try:
-                pdf_b2 = convert_excel_bytes_to_pdf(ps_only_xlsx, ps_name)
-                st.download_button(
-                    label="⬇️ Click to Save Pay Slip PDF",
-                    data=pdf_b2,
-                    file_name=f"{ps_name}.pdf",
-                    mime="application/pdf",
-                    key="dl_pdf_ps_only",
-                    use_container_width=True
-                )
-            except Exception as e:
-                st.error(f"PDF Error: {e}")
-
-    with c3:
-        st.markdown(f"""
-        <div class="section-box">
-            <div class="section-header">3️⃣ Combined Report + Pay Slip ({selected_vehicle})</div>
-            <p style="font-size:0.86rem; color:#475569; min-height:68px;">
-                <b>{selected_vehicle}</b> အတွက် စာမျက်နှာ (၁) တွင် ခရီးစဉ်နှင့် ပြင်ဆင်စရိတ် စာရင်းချုပ် + စာမျက်နှာ (၂) တွင် ယာဉ်မောင်း Pay Slip <b>၂ မျိုးတွဲဖိုင်</b>။
-            </p>
-        </div>
-        """, unsafe_allow_html=True)
-
-        comb_xlsx = build_fleet_workbook_from_db(
-            month_year, target_veh=selected_vehicle, include_trip_sheets=True, include_payslips=True
-        )
-        comb_name = f"{selected_vehicle}_{m_clean}_Full_Report_And_PaySlip"
-
-        st.download_button(
-            label="📥 Download Combined Excel (.xlsx)",
-            data=comb_xlsx,
-            file_name=f"{comb_name}.xlsx",
-            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            use_container_width=True
-        )
-        if st.button("📄 Generate Combined PDF", key="btn_pdf_comb", use_container_width=True):
-            try:
-                pdf_b3 = convert_excel_bytes_to_pdf(comb_xlsx, comb_name)
-                st.download_button(
-                    label="⬇️ Click to Save Combined PDF",
-                    data=pdf_b3,
-                    file_name=f"{comb_name}.pdf",
-                    mime="application/pdf",
-                    key="dl_pdf_comb",
-                    use_container_width=True
-                )
-            except Exception as e:
-                st.error(f"PDF Error: {e}")
-
-    if is_admin:
-        st.divider()
-        st.markdown(f"""
-        <div class="section-box">
-            <div class="section-header">🏢 All-Fleet Consolidated Master Report ({month_year})</div>
-            <p style="font-size:0.88rem; color:#475569;">
-                ယာဉ်အားလုံး၏ စုစည်းချုပ်ဇယား (<b>Fleet_Summary + Bar Chart</b>)၊ ယာဉ်တစ်စီးချင်းစီ၏ ခရီးစဉ်စာရင်းများနှင့် ယာဉ်မောင်းအားလုံး၏ Pay Slips များ စုစည်းပါဝင်သော Master Workbook ဖိုင်။
-            </p>
-        </div>
-        """, unsafe_allow_html=True)
-
-        mc1, mc2 = st.columns(2)
-        fleet_xlsx = build_fleet_workbook_from_db(month_year, target_veh=None, include_trip_sheets=True, include_payslips=True)
-        fleet_name = f"All_Fleet_Master_Report_{m_clean}"
-
-        with mc1:
             st.download_button(
-                label="📥 Download All-Fleet Master Excel (.xlsx)",
-                data=fleet_xlsx,
-                file_name=f"{fleet_name}.xlsx",
+                label="Download Excel (.xlsx)",
+                data=trip_only_xlsx,
+                file_name=f"{trip_only_name}.xlsx",
                 mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                 use_container_width=True
             )
-        with mc2:
-            if st.button("📄 Generate All-Fleet Master PDF", key="btn_pdf_all_fleet", use_container_width=True):
-                try:
-                    f_pdf = convert_excel_bytes_to_pdf(fleet_xlsx, fleet_name)
-                    st.download_button(
-                        label="⬇️ Click to Save All-Fleet Master PDF",
-                        data=f_pdf,
-                        file_name=f"{fleet_name}.pdf",
-                        mime="application/pdf",
-                        key="dl_pdf_all_fleet",
-                        use_container_width=True
-                    )
-                except Exception as e:
-                    st.error(f"PDF Error: {e}")
+            if st.button("Generate PDF", key="btn_pdf_trip_only", use_container_width=True):
+                with st.spinner("Generating Trip Report PDF..."):
+                    try:
+                        pdf_b1 = convert_excel_bytes_to_pdf(trip_only_xlsx, trip_only_name)
+                        st.download_button(
+                            label="Save Trip Report PDF",
+                            data=pdf_b1,
+                            file_name=f"{trip_only_name}.pdf",
+                            mime="application/pdf",
+                            key="dl_pdf_trip_only",
+                            use_container_width=True
+                        )
+                    except Exception as e:
+                        st.error(f"PDF Error: {e}")
+
+    # -------- Card 02: Driver Pay Slips --------
+    with c2:
+        with st.container(border=True):
+            st.markdown(f"""
+            <div class="report-card-title">
+                <span class="report-num-badge">02</span> Driver Pay Slips
+            </div>
+            <div class="report-card-desc">
+                ကားအမြတ်စာရင်း မပါဝင်ဘဲ ယာဉ်မောင်းလစာနှင့် လမ်းကြောင်းအလိုက် ကော်မရှင်အသေးစိတ် <b>Pay Slip သီးသန့်</b> (A4 Portrait)။
+            </div>
+            """, unsafe_allow_html=True)
+
+            st.markdown('<div style="background:#F8FAFC; border:1px solid #E2E8F0; border-radius:8px; padding:4px 10px; margin-bottom:4px;">', unsafe_allow_html=True)
+            ps_scope = st.radio(
+                "Pay Slip Scope",
+                options=[f"Single Driver ({selected_vehicle})", "All Drivers (2 per page)"],
+                horizontal=True,
+                label_visibility="collapsed",
+                key="ps_scope_radio"
+            )
+            st.markdown('</div><hr class="report-divider"/>', unsafe_allow_html=True)
+
+            is_single_ps = ps_scope.startswith("Single")
+            ps_target = selected_vehicle if is_single_ps else None
+            ps_name = f"{selected_vehicle}_{m_clean}_PaySlip" if is_single_ps else f"All_Drivers_{m_clean}_PaySlips"
+
+            ps_only_xlsx = build_fleet_workbook_from_db(
+                month_year, target_veh=ps_target, include_trip_sheets=False, include_payslips=True
+            )
+
+            st.download_button(
+                label="Download Excel (.xlsx)",
+                data=ps_only_xlsx,
+                file_name=f"{ps_name}.xlsx",
+                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                use_container_width=True
+            )
+            if st.button("Generate PDF", key="btn_pdf_ps_only", use_container_width=True):
+                with st.spinner("Generating Pay Slip PDF..."):
+                    try:
+                        pdf_b2 = convert_excel_bytes_to_pdf(ps_only_xlsx, ps_name)
+                        st.download_button(
+                            label="Save Pay Slip PDF",
+                            data=pdf_b2,
+                            file_name=f"{ps_name}.pdf",
+                            mime="application/pdf",
+                            key="dl_pdf_ps_only",
+                            use_container_width=True
+                        )
+                    except Exception as e:
+                        st.error(f"PDF Error: {e}")
+
+    # -------- Card 03: Combined Full Report --------
+    with c3:
+        with st.container(border=True):
+            st.markdown(f"""
+            <div class="report-card-title">
+                <span class="report-num-badge">03</span> Combined Full Report
+            </div>
+            <div class="report-card-desc">
+                <b>{selected_vehicle}</b> အတွက် စာမျက်နှာ (၁) တွင် ခရီးစဉ်နှင့် ပြင်ဆင်စရိတ် စာရင်းချုပ် + စာမျက်နှာ (၂) တွင် ယာဉ်မောင်း Pay Slip <b>၂ မျိုးတွဲဖိုင်</b>။
+            </div>
+            <div style="height:56px;"></div>
+            <hr class="report-divider"/>
+            """, unsafe_allow_html=True)
+
+            comb_xlsx = build_fleet_workbook_from_db(
+                month_year, target_veh=selected_vehicle, include_trip_sheets=True, include_payslips=True
+            )
+            comb_name = f"{selected_vehicle}_{m_clean}_Full_Report_And_PaySlip"
+
+            st.download_button(
+                label="Download Excel (.xlsx)",
+                data=comb_xlsx,
+                file_name=f"{comb_name}.xlsx",
+                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                use_container_width=True
+            )
+            if st.button("Generate PDF", key="btn_pdf_comb", use_container_width=True):
+                with st.spinner("Generating Combined PDF..."):
+                    try:
+                        pdf_b3 = convert_excel_bytes_to_pdf(comb_xlsx, comb_name)
+                        st.download_button(
+                            label="Save Combined PDF",
+                            data=pdf_b3,
+                            file_name=f"{comb_name}.pdf",
+                            mime="application/pdf",
+                            key="dl_pdf_comb",
+                            use_container_width=True
+                        )
+                    except Exception as e:
+                        st.error(f"PDF Error: {e}")
+
+    # -------- Bottom Wide Card: All-Fleet Consolidated Master Report --------
+    if is_admin:
+        st.markdown("<div style='height:12px;'></div>", unsafe_allow_html=True)
+        with st.container(border=True):
+            mc_txt, mc_b1, mc_b2 = st.columns([2.2, 1, 1], vertical_alignment="center")
+            with mc_txt:
+                st.markdown(f"""
+                <div style="padding:4px 0;">
+                    <div style="font-size:1.05rem; font-weight:700; color:#0F172A; margin-bottom:4px;">
+                        All-Fleet Consolidated Master Report ({month_year})
+                    </div>
+                    <div style="font-size:0.84rem; color:#64748B;">
+                        ယာဉ်အားလုံး၏ စုစည်းချုပ်ဇယား (<b>Fleet_Summary + Bar Chart</b>)၊ ယာဉ်တစ်စီးချင်းစီ၏ ခရီးစဉ်စာရင်းများနှင့် ယာဉ်မောင်းအားလုံး၏ Pay Slips များ စုစည်းပါဝင်သော Master Workbook ဖိုင်။
+                    </div>
+                </div>
+                """, unsafe_allow_html=True)
+
+            fleet_xlsx = build_fleet_workbook_from_db(
+                month_year, target_veh=None, include_trip_sheets=True, include_payslips=True
+            )
+            fleet_name = f"All_Fleet_Master_Report_{m_clean}"
+
+            with mc_b1:
+                st.download_button(
+                    label="Download Master Excel (.xlsx)",
+                    data=fleet_xlsx,
+                    file_name=f"{fleet_name}.xlsx",
+                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    use_container_width=True
+                )
+            with mc_b2:
+                if st.button("Generate Master PDF", key="btn_pdf_all_fleet", use_container_width=True):
+                    with st.spinner("Generating Master PDF..."):
+                        try:
+                            f_pdf = convert_excel_bytes_to_pdf(fleet_xlsx, fleet_name)
+                            st.download_button(
+                                label="Save Master PDF",
+                                data=f_pdf,
+                                file_name=f"{fleet_name}.pdf",
+                                mime="application/pdf",
+                                key="dl_pdf_all_fleet",
+                                use_container_width=True
+                            )
+                        except Exception as e:
+                            st.error(f"PDF Error: {e}")
+
+        st.markdown("<div style='height:32px;'></div>", unsafe_allow_html=True)
