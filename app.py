@@ -1,6 +1,7 @@
 import streamlit as st
 import pandas as pd
 import psycopg2
+from psycopg2 import pool
 from psycopg2.extras import execute_values
 import plotly.express as px
 import plotly.graph_objects as go
@@ -43,7 +44,7 @@ LOGO_PATH = get_logo_path()
 LOGO_DATA_URI = get_logo_base64(LOGO_PATH)
 
 # ---------------------------------------------------------
-# Page Configuration & Enterprise SaaS Styling
+# Page Configuration & Enterprise SaaS Styling (Force Light Mode)
 # ---------------------------------------------------------
 st.set_page_config(
     page_title="Genius Truck Portal — Cloud Enterprise Fleet System",
@@ -54,13 +55,70 @@ st.set_page_config(
 
 st.markdown("""
 <style>
-    .stApp {
-        background-color: #F8FAFC;
-        color: #0F172A;
+    /* Force Light Mode for Main Area regardless of OS/Browser Dark Mode */
+    .stApp,
+    [data-testid="stAppViewContainer"],
+    [data-testid="stHeader"] {
+        background-color: #F8FAFC !important;
+        color: #0F172A !important;
     }
+
+    /* Main Area Readable Labels & Text */
+    .main label, .main p, .main span,
+    [data-testid="stWidgetLabel"] p {
+        color: #0F172A !important;
+    }
+
+    /* Main Area Inputs, Textareas & Dropdowns */
+    .main input, .main textarea,
+    .main div[data-baseweb="select"] > div {
+        background-color: #FFFFFF !important;
+        color: #0F172A !important;
+        border: 1px solid #CBD5E1 !important;
+        border-radius: 8px !important;
+    }
+    .main div[data-baseweb="select"] span {
+        color: #0F172A !important;
+    }
+
+    /* Expander Header & Body (Always Light & Crisp) */
+    [data-testid="stExpander"] {
+        background-color: #FFFFFF !important;
+        border: 1px solid #E2E8F0 !important;
+        border-radius: 10px !important;
+        margin-bottom: 12px !important;
+    }
+    [data-testid="stExpander"] summary,
+    [data-testid="stExpander"] summary p {
+        background-color: #F1F5F9 !important;
+        color: #0F172A !important;
+        font-weight: 600 !important;
+        border-radius: 9px !important;
+    }
+
+    /* Primary & Form Submit Buttons in Main Area */
+    .main div[data-testid="stFormSubmitButton"] > button,
+    .main div[data-testid="stDownloadButton"] > button {
+        background-color: #2563EB !important;
+        color: #FFFFFF !important;
+        border: none !important;
+        border-radius: 8px !important;
+        font-weight: 600 !important;
+    }
+    .main div[data-testid="stFormSubmitButton"] > button:hover,
+    .main div[data-testid="stDownloadButton"] > button:hover {
+        background-color: #1D4ED8 !important;
+    }
+    .main div[data-testid="stFormSubmitButton"] > button p,
+    .main div[data-testid="stDownloadButton"] > button p {
+        color: #FFFFFF !important;
+        font-weight: 600 !important;
+    }
+
+    /* Sidebar Dark Navy Theme */
     section[data-testid="stSidebar"] {
-        background-color: #0F172A;
-        color: #F8FAFC;
+        background-color: #0F172A !important;
+        color: #F8FAFC !important;
         border-right: 1px solid #1E293B;
     }
     section[data-testid="stSidebar"] .stMarkdown,
@@ -279,13 +337,8 @@ def check_authentication():
         [data-testid="stMainBlockContainer"] {
             max-width: 390px !important;
             width: 390px !important;
-            min-height: 92vh !important;
-            display: flex !important;
-            flex-direction: column !important;
-            justify-content: center !important;
             margin: 0 auto !important;
-            padding-top: 1rem !important;
-            padding-bottom: 1rem !important;
+            padding-top: 0rem !important;
             padding-left: 1rem !important;
             padding-right: 1rem !important;
         }
@@ -364,141 +417,159 @@ if not check_authentication():
 
 
 # ---------------------------------------------------------
-# Supabase (PostgreSQL) Connection & Schema Initialization
+# Supabase (PostgreSQL) Connection Pooling & Schema Init
 # ---------------------------------------------------------
-def get_conn():
+@st.cache_resource
+def get_db_pool():
     db_url = st.secrets.get("DATABASE_URL", os.environ.get("DATABASE_URL", ""))
     if not db_url:
         st.error("⚠️ `DATABASE_URL` မတွေ့ရှိပါ။ Streamlit Cloud Settings -> Secrets ထဲတွင် Supabase Connection URI ထည့်သွင်းပေးပါ။")
         st.stop()
-    return psycopg2.connect(db_url, sslmode="require")
+    return pool.SimpleConnectionPool(minconn=1, maxconn=10, dsn=db_url, sslmode="require")
+
+
+def get_conn():
+    return get_db_pool().getconn()
+
+
+def release_conn(conn):
+    if conn:
+        try:
+            get_db_pool().putconn(conn)
+        except Exception:
+            pass
 
 
 @st.cache_resource
 def init_db():
     conn = get_conn()
-    cur = conn.cursor()
+    try:
+        cur = conn.cursor()
 
-    cur.execute("""
-        CREATE TABLE IF NOT EXISTS vehicles (
-            vehicle_no TEXT PRIMARY KEY,
-            vehicle_type TEXT,
-            owner_name TEXT,
-            default_driver TEXT,
-            basic_salary INTEGER
-        )
-    """)
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS vehicles (
+                vehicle_no TEXT PRIMARY KEY,
+                vehicle_type TEXT,
+                owner_name TEXT,
+                default_driver TEXT,
+                basic_salary INTEGER
+            )
+        """)
 
-    cur.execute("""
-        CREATE TABLE IF NOT EXISTS routes_master (
-            route_name TEXT PRIMARY KEY,
-            base_rate DOUBLE PRECISION,
-            fuel_extra DOUBLE PRECISION,
-            driver_comm DOUBLE PRECISION
-        )
-    """)
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS routes_master (
+                route_name TEXT PRIMARY KEY,
+                base_rate DOUBLE PRECISION,
+                fuel_extra DOUBLE PRECISION,
+                driver_comm DOUBLE PRECISION
+            )
+        """)
 
-    cur.execute("""
-        CREATE TABLE IF NOT EXISTS expense_presets (
-            preset_name TEXT PRIMARY KEY,
-            category TEXT,
-            description TEXT,
-            default_amount DOUBLE PRECISION
-        )
-    """)
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS expense_presets (
+                preset_name TEXT PRIMARY KEY,
+                category TEXT,
+                description TEXT,
+                default_amount DOUBLE PRECISION
+            )
+        """)
 
-    cur.execute("""
-        CREATE TABLE IF NOT EXISTS trips (
-            id SERIAL PRIMARY KEY,
-            month_year TEXT,
-            vehicle_no TEXT,
-            driver_name TEXT,
-            trip_date TEXT,
-            status TEXT,
-            route TEXT,
-            base_rate DOUBLE PRECISION,
-            fuel_extra DOUBLE PRECISION,
-            empty_fee DOUBLE PRECISION,
-            empty_night DOUBLE PRECISION,
-            night_over DOUBLE PRECISION,
-            day_over DOUBLE PRECISION,
-            diesel DOUBLE PRECISION,
-            driver_comm DOUBLE PRECISION,
-            remark TEXT
-        )
-    """)
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS trips (
+                id SERIAL PRIMARY KEY,
+                month_year TEXT,
+                vehicle_no TEXT,
+                driver_name TEXT,
+                trip_date TEXT,
+                status TEXT,
+                route TEXT,
+                base_rate DOUBLE PRECISION,
+                fuel_extra DOUBLE PRECISION,
+                empty_fee DOUBLE PRECISION,
+                empty_night DOUBLE PRECISION,
+                night_over DOUBLE PRECISION,
+                day_over DOUBLE PRECISION,
+                diesel DOUBLE PRECISION,
+                driver_comm DOUBLE PRECISION,
+                remark TEXT
+            )
+        """)
 
-    cur.execute("""
-        CREATE TABLE IF NOT EXISTS expenses (
-            id SERIAL PRIMARY KEY,
-            month_year TEXT,
-            vehicle_no TEXT,
-            exp_date TEXT,
-            category TEXT,
-            description TEXT,
-            voucher_no TEXT,
-            amount DOUBLE PRECISION
-        )
-    """)
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS expenses (
+                id SERIAL PRIMARY KEY,
+                month_year TEXT,
+                vehicle_no TEXT,
+                exp_date TEXT,
+                category TEXT,
+                description TEXT,
+                voucher_no TEXT,
+                amount DOUBLE PRECISION
+            )
+        """)
 
-    cur.execute("""
-        CREATE TABLE IF NOT EXISTS salary_settings (
-            month_year TEXT,
-            vehicle_no TEXT,
-            driver_name TEXT,
-            owner_name TEXT,
-            basic_salary INTEGER,
-            deductions INTEGER,
-            PRIMARY KEY (month_year, vehicle_no)
-        )
-    """)
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS salary_settings (
+                month_year TEXT,
+                vehicle_no TEXT,
+                driver_name TEXT,
+                owner_name TEXT,
+                basic_salary INTEGER,
+                deductions INTEGER,
+                PRIMARY KEY (month_year, vehicle_no)
+            )
+        """)
 
-    cur.execute("SELECT COUNT(*) FROM vehicles")
-    if cur.fetchone()[0] == 0:
-        seed_vehicles = [
-            ("6D-6342", "Container Truck (40ft)", "Ko Shein Mon", "Ko Wai Phyo Aung", 200000),
-            ("7E-1234", "Container Truck (40ft)", "Ko Shein Mon", "Ko Pyae Phyo Aung", 200000),
-            ("9F-5678", "Box Truck (6-Wheel)", "Ko Shein Mon", "Ko Myo Lay", 180000),
-        ]
-        execute_values(
-            cur,
-            "INSERT INTO vehicles (vehicle_no, vehicle_type, owner_name, default_driver, basic_salary) VALUES %s",
-            seed_vehicles
-        )
+        cur.execute("SELECT COUNT(*) FROM vehicles")
+        if cur.fetchone()[0] == 0:
+            seed_vehicles = [
+                ("6D-6342", "Container Truck (40ft)", "Ko Shein Mon", "Ko Wai Phyo Aung", 200000),
+                ("7E-1234", "Container Truck (40ft)", "Ko Shein Mon", "Ko Pyae Phyo Aung", 200000),
+                ("9F-5678", "Box Truck (6-Wheel)", "Ko Shein Mon", "Ko Myo Lay", 180000),
+            ]
+            execute_values(
+                cur,
+                "INSERT INTO vehicles (vehicle_no, vehicle_type, owner_name, default_driver, basic_salary) VALUES %s",
+                seed_vehicles
+            )
 
-    cur.execute("SELECT COUNT(*) FROM routes_master")
-    if cur.fetchone()[0] == 0:
-        seed_routes = [
-            ("Hlaing Tharyar -> Asia World Port", 180000, 35000, 15000),
-            ("Shwe Pyi Thar -> MIP Port", 195000, 40000, 15000),
-            ("Mingaladon Ind. Zone -> Thilawa Port", 240000, 55000, 20000),
-            ("South Dagon -> Asia World Port", 175000, 30000, 15000),
-            ("Maersk Warehouse -> Yangon Airport", 120000, 20000, 10000),
-        ]
-        execute_values(
-            cur,
-            "INSERT INTO routes_master (route_name, base_rate, fuel_extra, driver_comm) VALUES %s",
-            seed_routes
-        )
+        cur.execute("SELECT COUNT(*) FROM routes_master")
+        if cur.fetchone()[0] == 0:
+            seed_routes = [
+                ("Hlaing Tharyar -> Asia World Port", 180000, 35000, 15000),
+                ("Shwe Pyi Thar -> MIP Port", 195000, 40000, 15000),
+                ("Mingaladon Ind. Zone -> Thilawa Port", 240000, 55000, 20000),
+                ("South Dagon -> Asia World Port", 175000, 30000, 15000),
+                ("Maersk Warehouse -> Yangon Airport", 120000, 20000, 10000),
+            ]
+            execute_values(
+                cur,
+                "INSERT INTO routes_master (route_name, base_rate, fuel_extra, driver_comm) VALUES %s",
+                seed_routes
+            )
 
-    cur.execute("SELECT COUNT(*) FROM expense_presets")
-    if cur.fetchone()[0] == 0:
-        seed_exp_presets = [
-            ("Engine Oil & Filter Change (အင်ဂျင်ဝိုင်နှင့် ဆီစစ်လဲခြင်း)", "Repair/Service", "Engine Oil & Oil Filter Change", 120000),
-            ("Tyre Puncture / Patch Repair (တာယာဖာခြင်း)", "Spare Parts/Tyre", "Tyre Puncture Repair", 15000),
-            ("YCDC City Entry & Toll Gate (မြို့ဝင်ကြေး / ဂိတ်ကြေး)", "YCDC/Gate Fee", "YCDC City Entry & Toll Fee", 10000),
-            ("Grease & Wash Service (ဂရီးထိုး / ကားရေဆေး)", "Repair/Service", "Full Chassis Grease & Wash", 25000),
-            ("Brake Pad / Lining Replacement (ဘရိတ်ရှူးလဲခြင်း)", "Spare Parts/Tyre", "Brake Lining Replacement", 85000),
-        ]
-        execute_values(
-            cur,
-            "INSERT INTO expense_presets (preset_name, category, description, default_amount) VALUES %s",
-            seed_exp_presets
-        )
+        cur.execute("SELECT COUNT(*) FROM expense_presets")
+        if cur.fetchone()[0] == 0:
+            seed_exp_presets = [
+                ("Engine Oil & Filter Change (အင်ဂျင်ဝိုင်နှင့် ဆီစစ်လဲခြင်း)", "Repair/Service", "Engine Oil & Oil Filter Change", 120000),
+                ("Tyre Puncture / Patch Repair (တာယာဖာခြင်း)", "Spare Parts/Tyre", "Tyre Puncture Repair", 15000),
+                ("YCDC City Entry & Toll Gate (မြို့ဝင်ကြေး / ဂိတ်ကြေး)", "YCDC/Gate Fee", "YCDC City Entry & Toll Fee", 10000),
+                ("Grease & Wash Service (ဂရီးထိုး / ကားရေဆေး)", "Repair/Service", "Full Chassis Grease & Wash", 25000),
+                ("Brake Pad / Lining Replacement (ဘရိတ်ရှူးလဲခြင်း)", "Spare Parts/Tyre", "Brake Lining Replacement", 85000),
+            ]
+            execute_values(
+                cur,
+                "INSERT INTO expense_presets (preset_name, category, description, default_amount) VALUES %s",
+                seed_exp_presets
+            )
 
-    conn.commit()
-    cur.close()
-    conn.close()
+        conn.commit()
+        cur.close()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        release_conn(conn)
     return True
 
 
@@ -511,348 +582,411 @@ def safe_int(val, default=0):
 
 def load_vehicles_df():
     conn = get_conn()
-    df = pd.read_sql_query(
-        'SELECT vehicle_no AS "Vehicle No.", vehicle_type AS "Vehicle Type", owner_name AS "Owner Name", default_driver AS "Default Driver", basic_salary AS "Basic Salary" FROM vehicles ORDER BY vehicle_no ASC',
-        conn
-    )
-    conn.close()
-    return df
-
-
-def sync_vehicle_master_to_salary_settings(df):
-    conn = get_conn()
-    cur = conn.cursor()
-    for _, r in df.iterrows():
-        v_no = str(r.get("Vehicle No.", "")).strip()
-        if v_no and v_no.lower() != "nan":
-            cur.execute(
-                "UPDATE salary_settings SET driver_name = %s, owner_name = %s, basic_salary = %s WHERE vehicle_no = %s",
-                (
-                    str(r.get("Default Driver", "")),
-                    str(r.get("Owner Name", "Ko Shein Mon")),
-                    safe_int(r.get("Basic Salary", 200000), 200000),
-                    v_no
-                )
-            )
-    conn.commit()
-    cur.close()
-    conn.close()
-
-
-def save_vehicles_df(df):
-    conn = get_conn()
-    cur = conn.cursor()
-    cur.execute("DELETE FROM vehicles")
-    rows = []
-    for _, r in df.iterrows():
-        v_no = str(r.get("Vehicle No.", "")).strip()
-        if v_no and v_no.lower() != "nan":
-            rows.append((
-                v_no,
-                str(r.get("Vehicle Type", "")),
-                str(r.get("Owner Name", "Ko Shein Mon")),
-                str(r.get("Default Driver", "")),
-                safe_int(r.get("Basic Salary", 200000), 200000)
-            ))
-    if rows:
-        execute_values(
-            cur,
-            "INSERT INTO vehicles (vehicle_no, vehicle_type, owner_name, default_driver, basic_salary) VALUES %s",
-            rows
+    try:
+        df = pd.read_sql_query(
+            'SELECT vehicle_no AS "Vehicle No.", vehicle_type AS "Vehicle Type", owner_name AS "Owner Name", default_driver AS "Default Driver", basic_salary AS "Basic Salary" FROM vehicles ORDER BY vehicle_no ASC',
+            conn
         )
-    conn.commit()
-    cur.close()
-    conn.close()
-    sync_vehicle_master_to_salary_settings(df)
+        return df
+    finally:
+        release_conn(conn)
+
+
+def sync_vehicle_master_to_salary_settings(df, target_month_year=None):
+    """Only updates salary_settings for the active month so historical months remain intact."""
+    conn = get_conn()
+    try:
+        cur = conn.cursor()
+        for _, r in df.iterrows():
+            v_no = str(r.get("Vehicle No.", "")).strip()
+            if v_no and v_no.lower() != "nan":
+                if target_month_year:
+                    cur.execute(
+                        "UPDATE salary_settings SET driver_name = %s, owner_name = %s, basic_salary = %s WHERE vehicle_no = %s AND month_year = %s",
+                        (
+                            str(r.get("Default Driver", "")),
+                            str(r.get("Owner Name", "Ko Shein Mon")),
+                            safe_int(r.get("Basic Salary", 200000), 200000),
+                            v_no,
+                            target_month_year
+                        )
+                    )
+        conn.commit()
+        cur.close()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        release_conn(conn)
+
+
+def save_vehicles_df(df, active_month_year=None):
+    conn = get_conn()
+    try:
+        cur = conn.cursor()
+        cur.execute("DELETE FROM vehicles")
+        rows = []
+        for _, r in df.iterrows():
+            v_no = str(r.get("Vehicle No.", "")).strip()
+            if v_no and v_no.lower() != "nan":
+                rows.append((
+                    v_no,
+                    str(r.get("Vehicle Type", "")),
+                    str(r.get("Owner Name", "Ko Shein Mon")),
+                    str(r.get("Default Driver", "")),
+                    safe_int(r.get("Basic Salary", 200000), 200000)
+                ))
+        if rows:
+            execute_values(
+                cur,
+                "INSERT INTO vehicles (vehicle_no, vehicle_type, owner_name, default_driver, basic_salary) VALUES %s",
+                rows
+            )
+        conn.commit()
+        cur.close()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        release_conn(conn)
+    if active_month_year:
+        sync_vehicle_master_to_salary_settings(df, active_month_year)
 
 
 def load_routes_df():
     conn = get_conn()
-    df = pd.read_sql_query(
-        'SELECT route_name AS "Route Name", base_rate AS "Base Rate", fuel_extra AS "Fuel Extra", driver_comm AS "Driver Comm." FROM routes_master ORDER BY route_name ASC',
-        conn
-    )
-    conn.close()
-    return df
+    try:
+        df = pd.read_sql_query(
+            'SELECT route_name AS "Route Name", base_rate AS "Base Rate", fuel_extra AS "Fuel Extra", driver_comm AS "Driver Comm." FROM routes_master ORDER BY route_name ASC',
+            conn
+        )
+        return df
+    finally:
+        release_conn(conn)
 
 
 def save_routes_df(df):
     conn = get_conn()
-    cur = conn.cursor()
-    cur.execute("DELETE FROM routes_master")
-    rows = []
-    for _, r in df.iterrows():
-        r_name = str(r.get("Route Name", "")).strip()
-        if r_name and r_name.lower() != "nan":
-            rows.append((
-                r_name,
-                float(pd.to_numeric(r.get("Base Rate", 0), errors="coerce") or 0),
-                float(pd.to_numeric(r.get("Fuel Extra", 0), errors="coerce") or 0),
-                float(pd.to_numeric(r.get("Driver Comm.", 0), errors="coerce") or 0),
-            ))
-    if rows:
-        execute_values(
-            cur,
-            "INSERT INTO routes_master (route_name, base_rate, fuel_extra, driver_comm) VALUES %s",
-            rows
-        )
-    conn.commit()
-    cur.close()
-    conn.close()
+    try:
+        cur = conn.cursor()
+        cur.execute("DELETE FROM routes_master")
+        rows = []
+        for _, r in df.iterrows():
+            r_name = str(r.get("Route Name", "")).strip()
+            if r_name and r_name.lower() != "nan":
+                rows.append((
+                    r_name,
+                    float(pd.to_numeric(r.get("Base Rate", 0), errors="coerce") or 0),
+                    float(pd.to_numeric(r.get("Fuel Extra", 0), errors="coerce") or 0),
+                    float(pd.to_numeric(r.get("Driver Comm.", 0), errors="coerce") or 0),
+                ))
+        if rows:
+            execute_values(
+                cur,
+                "INSERT INTO routes_master (route_name, base_rate, fuel_extra, driver_comm) VALUES %s",
+                rows
+            )
+        conn.commit()
+        cur.close()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        release_conn(conn)
 
 
 def load_expense_presets_df():
     conn = get_conn()
-    df = pd.read_sql_query(
-        'SELECT preset_name AS "Preset Name", category AS "Category", description AS "Description", default_amount AS "Default Amount" FROM expense_presets ORDER BY preset_name ASC',
-        conn
-    )
-    conn.close()
-    return df
+    try:
+        df = pd.read_sql_query(
+            'SELECT preset_name AS "Preset Name", category AS "Category", description AS "Description", default_amount AS "Default Amount" FROM expense_presets ORDER BY preset_name ASC',
+            conn
+        )
+        return df
+    finally:
+        release_conn(conn)
 
 
 def save_expense_presets_df(df):
     conn = get_conn()
-    cur = conn.cursor()
-    cur.execute("DELETE FROM expense_presets")
-    rows = []
-    for _, r in df.iterrows():
-        p_name = str(r.get("Preset Name", "")).strip()
-        if p_name and p_name.lower() != "nan":
-            rows.append((
-                p_name,
-                str(r.get("Category", "Repair/Service") or "Repair/Service"),
-                str(r.get("Description", "") or ""),
-                float(pd.to_numeric(r.get("Default Amount", 0), errors="coerce") or 0),
-            ))
-    if rows:
-        execute_values(
-            cur,
-            "INSERT INTO expense_presets (preset_name, category, description, default_amount) VALUES %s",
-            rows
-        )
-    conn.commit()
-    cur.close()
-    conn.close()
+    try:
+        cur = conn.cursor()
+        cur.execute("DELETE FROM expense_presets")
+        rows = []
+        for _, r in df.iterrows():
+            p_name = str(r.get("Preset Name", "")).strip()
+            if p_name and p_name.lower() != "nan":
+                rows.append((
+                    p_name,
+                    str(r.get("Category", "Repair/Service") or "Repair/Service"),
+                    str(r.get("Description", "") or ""),
+                    float(pd.to_numeric(r.get("Default Amount", 0), errors="coerce") or 0),
+                ))
+        if rows:
+            execute_values(
+                cur,
+                "INSERT INTO expense_presets (preset_name, category, description, default_amount) VALUES %s",
+                rows
+            )
+        conn.commit()
+        cur.close()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        release_conn(conn)
 
 
 def insert_single_expense(m_yr, veh, exp_dict):
     conn = get_conn()
-    cur = conn.cursor()
-    cur.execute("""
-        INSERT INTO expenses (month_year, vehicle_no, exp_date, category, description, voucher_no, amount)
-        VALUES (%s, %s, %s, %s, %s, %s, %s)
-    """, (
-        m_yr, veh,
-        exp_dict["Date"].strftime("%Y-%m-%d"),
-        exp_dict["Category"],
-        exp_dict["Description"],
-        exp_dict["Voucher No."],
-        float(exp_dict["Amount"])
-    ))
-    conn.commit()
-    cur.close()
-    conn.close()
+    try:
+        cur = conn.cursor()
+        cur.execute("""
+            INSERT INTO expenses (month_year, vehicle_no, exp_date, category, description, voucher_no, amount)
+            VALUES (%s, %s, %s, %s, %s, %s, %s)
+        """, (
+            m_yr, veh,
+            exp_dict["Date"].strftime("%Y-%m-%d"),
+            exp_dict["Category"],
+            exp_dict["Description"],
+            exp_dict["Voucher No."],
+            float(exp_dict["Amount"])
+        ))
+        conn.commit()
+        cur.close()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        release_conn(conn)
 
 
 def load_trips_df(m_yr=None, veh=None):
     conn = get_conn()
-    query = """
-        SELECT month_year AS "Month/Year", vehicle_no AS "Vehicle No.", driver_name AS "Driver Name",
-               trip_date AS "Date", status AS "Status", route AS "Route (Warehouse)",
-               base_rate AS "Base Rate", fuel_extra AS "Fuel Extra", empty_fee AS "Empty",
-               empty_night AS "Empty Night", night_over AS "Night Over", day_over AS "Day Over",
-               diesel AS "Diesel", driver_comm AS "Driver Comm.", remark AS "Remark"
-        FROM trips
-    """
-    params = []
-    if m_yr and veh:
-        query += " WHERE month_year = %s AND vehicle_no = %s"
-        params = [m_yr, veh]
-    elif m_yr:
-        query += " WHERE month_year = %s"
-        params = [m_yr]
-    query += " ORDER BY trip_date ASC, id ASC"
-    df = pd.read_sql_query(query, conn, params=params)
-    conn.close()
-    if not df.empty:
-        df["Date"] = pd.to_datetime(df["Date"]).dt.date
-    return df
+    try:
+        query = """
+            SELECT month_year AS "Month/Year", vehicle_no AS "Vehicle No.", driver_name AS "Driver Name",
+                   trip_date AS "Date", status AS "Status", route AS "Route (Warehouse)",
+                   base_rate AS "Base Rate", fuel_extra AS "Fuel Extra", empty_fee AS "Empty",
+                   empty_night AS "Empty Night", night_over AS "Night Over", day_over AS "Day Over",
+                   diesel AS "Diesel", driver_comm AS "Driver Comm.", remark AS "Remark"
+            FROM trips
+        """
+        params = []
+        if m_yr and veh:
+            query += " WHERE month_year = %s AND vehicle_no = %s"
+            params = [m_yr, veh]
+        elif m_yr:
+            query += " WHERE month_year = %s"
+            params = [m_yr]
+        query += " ORDER BY trip_date ASC, id ASC"
+        df = pd.read_sql_query(query, conn, params=params)
+        if not df.empty:
+            df["Date"] = pd.to_datetime(df["Date"]).dt.date
+        return df
+    finally:
+        release_conn(conn)
 
 
 def insert_single_trip(m_yr, veh, driver_name, trip_dict):
     conn = get_conn()
-    cur = conn.cursor()
-    cur.execute("""
-        INSERT INTO trips (
-            month_year, vehicle_no, driver_name, trip_date, status, route,
-            base_rate, fuel_extra, empty_fee, empty_night, night_over, day_over,
-            diesel, driver_comm, remark
-        ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-    """, (
-        m_yr, veh, driver_name,
-        trip_dict["Date"].strftime("%Y-%m-%d"),
-        trip_dict["Status"],
-        trip_dict["Route (Warehouse)"],
-        float(trip_dict["Base Rate"]),
-        float(trip_dict["Fuel Extra"]),
-        float(trip_dict["Empty"]),
-        float(trip_dict["Empty Night"]),
-        float(trip_dict["Night Over"]),
-        float(trip_dict["Day Over"]),
-        float(trip_dict["Diesel"]),
-        float(trip_dict["Driver Comm."]),
-        trip_dict["Remark"]
-    ))
-    conn.commit()
-    cur.close()
-    conn.close()
-
-
-def save_trips_for_vehicle_month(m_yr, veh, driver_name, edited_df):
-    conn = get_conn()
-    cur = conn.cursor()
-    cur.execute("DELETE FROM trips WHERE month_year = %s AND vehicle_no = %s", (m_yr, veh))
-    rows = []
-    for _, r in edited_df.iterrows():
-        dt_val = r.get("Date")
-        st_val = str(r.get("Status", "")).strip()
-        if pd.isna(dt_val) and not st_val:
-            continue
-        dt_str = pd.to_datetime(dt_val).strftime("%Y-%m-%d") if pd.notna(dt_val) else date.today().strftime("%Y-%m-%d")
-        rows.append((
-            m_yr, veh, driver_name, dt_str, st_val or "Trip",
-            str(r.get("Route (Warehouse)", "") or ""),
-            float(pd.to_numeric(r.get("Base Rate", 0), errors="coerce") or 0),
-            float(pd.to_numeric(r.get("Fuel Extra", 0), errors="coerce") or 0),
-            float(pd.to_numeric(r.get("Empty", 0), errors="coerce") or 0),
-            float(pd.to_numeric(r.get("Empty Night", 0), errors="coerce") or 0),
-            float(pd.to_numeric(r.get("Night Over", 0), errors="coerce") or 0),
-            float(pd.to_numeric(r.get("Day Over", 0), errors="coerce") or 0),
-            float(pd.to_numeric(r.get("Diesel", 0), errors="coerce") or 0),
-            float(pd.to_numeric(r.get("Driver Comm.", 0), errors="coerce") or 0),
-            str(r.get("Remark", "") or "")
-        ))
-    if rows:
-        execute_values(cur, """
+    try:
+        cur = conn.cursor()
+        cur.execute("""
             INSERT INTO trips (
                 month_year, vehicle_no, driver_name, trip_date, status, route,
                 base_rate, fuel_extra, empty_fee, empty_night, night_over, day_over,
                 diesel, driver_comm, remark
-            ) VALUES %s
-        """, rows)
-    conn.commit()
-    cur.close()
-    conn.close()
+            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+        """, (
+            m_yr, veh, driver_name,
+            trip_dict["Date"].strftime("%Y-%m-%d"),
+            trip_dict["Status"],
+            trip_dict["Route (Warehouse)"],
+            float(trip_dict["Base Rate"]),
+            float(trip_dict["Fuel Extra"]),
+            float(trip_dict["Empty"]),
+            float(trip_dict["Empty Night"]),
+            float(trip_dict["Night Over"]),
+            float(trip_dict["Day Over"]),
+            float(trip_dict["Diesel"]),
+            float(trip_dict["Driver Comm."]),
+            trip_dict["Remark"]
+        ))
+        conn.commit()
+        cur.close()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        release_conn(conn)
+
+
+def save_trips_for_vehicle_month(m_yr, veh, driver_name, edited_df):
+    conn = get_conn()
+    try:
+        cur = conn.cursor()
+        cur.execute("DELETE FROM trips WHERE month_year = %s AND vehicle_no = %s", (m_yr, veh))
+        rows = []
+        for _, r in edited_df.iterrows():
+            dt_val = r.get("Date")
+            st_val = str(r.get("Status", "")).strip()
+            if pd.isna(dt_val) and not st_val:
+                continue
+            dt_str = pd.to_datetime(dt_val).strftime("%Y-%m-%d") if pd.notna(dt_val) else date.today().strftime("%Y-%m-%d")
+            rows.append((
+                m_yr, veh, driver_name, dt_str, st_val or "Trip",
+                str(r.get("Route (Warehouse)", "") or ""),
+                float(pd.to_numeric(r.get("Base Rate", 0), errors="coerce") or 0),
+                float(pd.to_numeric(r.get("Fuel Extra", 0), errors="coerce") or 0),
+                float(pd.to_numeric(r.get("Empty", 0), errors="coerce") or 0),
+                float(pd.to_numeric(r.get("Empty Night", 0), errors="coerce") or 0),
+                float(pd.to_numeric(r.get("Night Over", 0), errors="coerce") or 0),
+                float(pd.to_numeric(r.get("Day Over", 0), errors="coerce") or 0),
+                float(pd.to_numeric(r.get("Diesel", 0), errors="coerce") or 0),
+                float(pd.to_numeric(r.get("Driver Comm.", 0), errors="coerce") or 0),
+                str(r.get("Remark", "") or "")
+            ))
+        if rows:
+            execute_values(cur, """
+                INSERT INTO trips (
+                    month_year, vehicle_no, driver_name, trip_date, status, route,
+                    base_rate, fuel_extra, empty_fee, empty_night, night_over, day_over,
+                    diesel, driver_comm, remark
+                ) VALUES %s
+            """, rows)
+        conn.commit()
+        cur.close()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        release_conn(conn)
 
 
 def load_expenses_df(m_yr=None, veh=None):
     conn = get_conn()
-    query = """
-        SELECT month_year AS "Month/Year", vehicle_no AS "Vehicle No.",
-               exp_date AS "Date", category AS "Category", description AS "Description",
-               voucher_no AS "Voucher No.", amount AS "Amount"
-        FROM expenses
-    """
-    params = []
-    if m_yr and veh:
-        query += " WHERE month_year = %s AND vehicle_no = %s"
-        params = [m_yr, veh]
-    elif m_yr:
-        query += " WHERE month_year = %s"
-        params = [m_yr]
-    query += " ORDER BY exp_date ASC, id ASC"
-    df = pd.read_sql_query(query, conn, params=params)
-    conn.close()
-    if not df.empty:
-        df["Date"] = pd.to_datetime(df["Date"]).dt.date
-    return df
+    try:
+        query = """
+            SELECT month_year AS "Month/Year", vehicle_no AS "Vehicle No.",
+                   exp_date AS "Date", category AS "Category", description AS "Description",
+                   voucher_no AS "Voucher No.", amount AS "Amount"
+            FROM expenses
+        """
+        params = []
+        if m_yr and veh:
+            query += " WHERE month_year = %s AND vehicle_no = %s"
+            params = [m_yr, veh]
+        elif m_yr:
+            query += " WHERE month_year = %s"
+            params = [m_yr]
+        query += " ORDER BY exp_date ASC, id ASC"
+        df = pd.read_sql_query(query, conn, params=params)
+        if not df.empty:
+            df["Date"] = pd.to_datetime(df["Date"]).dt.date
+        return df
+    finally:
+        release_conn(conn)
 
 
 def save_expenses_for_vehicle_month(m_yr, veh, edited_df):
     conn = get_conn()
-    cur = conn.cursor()
-    cur.execute("DELETE FROM expenses WHERE month_year = %s AND vehicle_no = %s", (m_yr, veh))
-    rows = []
-    for _, r in edited_df.iterrows():
-        desc = str(r.get("Description", "") or "").strip()
-        amt = float(pd.to_numeric(r.get("Amount", 0), errors="coerce") or 0)
-        if not desc and amt == 0:
-            continue
-        dt_val = r.get("Date")
-        dt_str = pd.to_datetime(dt_val).strftime("%Y-%m-%d") if pd.notna(dt_val) else date.today().strftime("%Y-%m-%d")
-        rows.append((
-            m_yr, veh, dt_str,
-            str(r.get("Category", "Repair/Service") or "Repair/Service"),
-            desc,
-            str(r.get("Voucher No.", "") or ""),
-            amt
-        ))
-    if rows:
-        execute_values(cur, """
-            INSERT INTO expenses (month_year, vehicle_no, exp_date, category, description, voucher_no, amount)
-            VALUES %s
-        """, rows)
-    conn.commit()
-    cur.close()
-    conn.close()
+    try:
+        cur = conn.cursor()
+        cur.execute("DELETE FROM expenses WHERE month_year = %s AND vehicle_no = %s", (m_yr, veh))
+        rows = []
+        for _, r in edited_df.iterrows():
+            desc = str(r.get("Description", "") or "").strip()
+            amt = float(pd.to_numeric(r.get("Amount", 0), errors="coerce") or 0)
+            if not desc and amt == 0:
+                continue
+            dt_val = r.get("Date")
+            dt_str = pd.to_datetime(dt_val).strftime("%Y-%m-%d") if pd.notna(dt_val) else date.today().strftime("%Y-%m-%d")
+            rows.append((
+                m_yr, veh, dt_str,
+                str(r.get("Category", "Repair/Service") or "Repair/Service"),
+                desc,
+                str(r.get("Voucher No.", "") or ""),
+                amt
+            ))
+        if rows:
+            execute_values(cur, """
+                INSERT INTO expenses (month_year, vehicle_no, exp_date, category, description, voucher_no, amount)
+                VALUES %s
+            """, rows)
+        conn.commit()
+        cur.close()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        release_conn(conn)
 
 
 def load_salary_setting(m_yr, veh, default_driver, default_owner, default_sal):
     conn = get_conn()
-    cur = conn.cursor()
-    cur.execute(
-        "SELECT driver_name, owner_name, basic_salary, deductions FROM salary_settings WHERE month_year = %s AND vehicle_no = %s",
-        (m_yr, veh)
-    )
-    row = cur.fetchone()
-    cur.close()
-    conn.close()
-    if row:
+    try:
+        cur = conn.cursor()
+        cur.execute(
+            "SELECT driver_name, owner_name, basic_salary, deductions FROM salary_settings WHERE month_year = %s AND vehicle_no = %s",
+            (m_yr, veh)
+        )
+        row = cur.fetchone()
+        cur.close()
+        if row:
+            return {
+                "Driver Name": row[0] if row[0] else default_driver,
+                "Owner Name": row[1] if row[1] else default_owner,
+                "Basic Salary": int(row[2]),
+                "Deductions": int(row[3])
+            }
         return {
-            "Driver Name": row[0] if row[0] else default_driver,
-            "Owner Name": row[1] if row[1] else default_owner,
-            "Basic Salary": int(row[2]),
-            "Deductions": int(row[3])
+            "Driver Name": default_driver,
+            "Owner Name": default_owner,
+            "Basic Salary": int(default_sal),
+            "Deductions": 0
         }
-    return {
-        "Driver Name": default_driver,
-        "Owner Name": default_owner,
-        "Basic Salary": int(default_sal),
-        "Deductions": 0
-    }
+    finally:
+        release_conn(conn)
 
 
 def save_salary_setting(m_yr, veh, driver_name, owner_name, basic_sal, deductions):
     conn = get_conn()
-    cur = conn.cursor()
-    cur.execute("""
-        INSERT INTO salary_settings (month_year, vehicle_no, driver_name, owner_name, basic_salary, deductions)
-        VALUES (%s, %s, %s, %s, %s, %s)
-        ON CONFLICT (month_year, vehicle_no) DO UPDATE SET
-            driver_name = EXCLUDED.driver_name,
-            owner_name = EXCLUDED.owner_name,
-            basic_salary = EXCLUDED.basic_salary,
-            deductions = EXCLUDED.deductions
-    """, (m_yr, veh, driver_name, owner_name, int(basic_sal), int(deductions)))
-    conn.commit()
-    cur.close()
-    conn.close()
+    try:
+        cur = conn.cursor()
+        cur.execute("""
+            INSERT INTO salary_settings (month_year, vehicle_no, driver_name, owner_name, basic_salary, deductions)
+            VALUES (%s, %s, %s, %s, %s, %s)
+            ON CONFLICT (month_year, vehicle_no) DO UPDATE SET
+                driver_name = EXCLUDED.driver_name,
+                owner_name = EXCLUDED.owner_name,
+                basic_salary = EXCLUDED.basic_salary,
+                deductions = EXCLUDED.deductions
+        """, (m_yr, veh, driver_name, owner_name, int(basic_sal), int(deductions)))
+        conn.commit()
+        cur.close()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        release_conn(conn)
 
 
 def export_full_json_backup():
     conn = get_conn()
-    backup_data = {
-        "exported_at": datetime.now().isoformat(),
-        "vehicles": pd.read_sql_query("SELECT * FROM vehicles", conn).to_dict(orient="records"),
-        "routes_master": pd.read_sql_query("SELECT * FROM routes_master", conn).to_dict(orient="records"),
-        "expense_presets": pd.read_sql_query("SELECT * FROM expense_presets", conn).to_dict(orient="records"),
-        "trips": pd.read_sql_query("SELECT * FROM trips", conn).to_dict(orient="records"),
-        "expenses": pd.read_sql_query("SELECT * FROM expenses", conn).to_dict(orient="records"),
-        "salary_settings": pd.read_sql_query("SELECT * FROM salary_settings", conn).to_dict(orient="records"),
-    }
-    conn.close()
-    return json.dumps(backup_data, ensure_ascii=False, indent=2)
+    try:
+        backup_data = {
+            "exported_at": datetime.now().isoformat(),
+            "vehicles": pd.read_sql_query("SELECT * FROM vehicles", conn).to_dict(orient="records"),
+            "routes_master": pd.read_sql_query("SELECT * FROM routes_master", conn).to_dict(orient="records"),
+            "expense_presets": pd.read_sql_query("SELECT * FROM expense_presets", conn).to_dict(orient="records"),
+            "trips": pd.read_sql_query("SELECT * FROM trips", conn).to_dict(orient="records"),
+            "expenses": pd.read_sql_query("SELECT * FROM expenses", conn).to_dict(orient="records"),
+            "salary_settings": pd.read_sql_query("SELECT * FROM salary_settings", conn).to_dict(orient="records"),
+        }
+        return json.dumps(backup_data, ensure_ascii=False, indent=2)
+    finally:
+        release_conn(conn)
 
 
 # Initialize Cloud Database Tables
@@ -1621,7 +1755,14 @@ with st.sidebar:
 
     st.divider()
     st.markdown("**ACTIVE PERIOD & VEHICLE**")
-    month_year = st.text_input("Billing Month", value="Dec-2026").strip()
+    months_list = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+    years_list = [2025, 2026, 2027, 2028, 2029, 2030]
+    mc_1, mc_2 = st.columns([1, 1])
+    with mc_1:
+        sel_month = st.selectbox("Month", options=months_list, index=11)
+    with mc_2:
+        sel_year = st.selectbox("Year", options=years_list, index=1)
+    month_year = f"{sel_month}-{sel_year}"
 
     vehicle_list = vehicles_df["Vehicle No."].dropna().tolist()
     if not vehicle_list:
@@ -2115,7 +2256,7 @@ elif nav_page == "🚛 Daily Operations":
 # =========================================================
 elif nav_page == "🗂️ Fleet & Rate Master" and is_admin:
     st.markdown("### 🗂️ Fleet & Rate Master Configuration")
-    st.caption("ယာဉ်စာရင်းနှင့် အခြေခံလစာ၊ ဂိုဒေါင်လမ်းကြောင်းနှုန်းထားများနှင့် ကားပြင်စရိတ် Preset များကို ပြင်ဆင်ပါက Cloud Database တစ်ခုလုံးသို့ ချက်ချင်း Updated ဖြစ်ပါမည်")
+    st.caption(f"ယာဉ်စာရင်းနှင့် အခြေခံလစာ ပြင်ဆင်ပါက လက်ရှိရွေးထားသော Billing Month (**{month_year}**) အတွက်သာ Sync လုပ်ပေးပါမည် (အရင်လဟောင်းများ မပြောင်းလဲပါ)")
 
     m_col1, m_col2 = st.columns(2)
     with m_col1:
@@ -2132,19 +2273,24 @@ elif nav_page == "🗂️ Fleet & Rate Master" and is_admin:
                 if st.form_submit_button("✅ Save New Vehicle", use_container_width=True):
                     if nv_no.strip():
                         conn = get_conn()
-                        cur = conn.cursor()
-                        cur.execute("""
-                            INSERT INTO vehicles (vehicle_no, vehicle_type, owner_name, default_driver, basic_salary)
-                            VALUES (%s, %s, %s, %s, %s)
-                            ON CONFLICT (vehicle_no) DO UPDATE SET
-                                vehicle_type = EXCLUDED.vehicle_type,
-                                owner_name = EXCLUDED.owner_name,
-                                default_driver = EXCLUDED.default_driver,
-                                basic_salary = EXCLUDED.basic_salary
-                        """, (nv_no.strip(), nv_type.strip(), nv_own.strip(), nv_drv.strip(), int(nv_sal)))
-                        conn.commit()
-                        cur.close()
-                        conn.close()
+                        try:
+                            cur = conn.cursor()
+                            cur.execute("""
+                                INSERT INTO vehicles (vehicle_no, vehicle_type, owner_name, default_driver, basic_salary)
+                                VALUES (%s, %s, %s, %s, %s)
+                                ON CONFLICT (vehicle_no) DO UPDATE SET
+                                    vehicle_type = EXCLUDED.vehicle_type,
+                                    owner_name = EXCLUDED.owner_name,
+                                    default_driver = EXCLUDED.default_driver,
+                                    basic_salary = EXCLUDED.basic_salary
+                            """, (nv_no.strip(), nv_type.strip(), nv_own.strip(), nv_drv.strip(), int(nv_sal)))
+                            conn.commit()
+                            cur.close()
+                        except Exception:
+                            conn.rollback()
+                            raise
+                        finally:
+                            release_conn(conn)
                         st.toast(f"ယာဉ်အမှတ် {nv_no.strip()} ထည့်သွင်းပြီးပါပြီ!", icon="✅")
                         st.rerun()
 
@@ -2167,7 +2313,7 @@ elif nav_page == "🗂️ Fleet & Rate Master" and is_admin:
         )
         edited_v_master = edited_v_raw.drop(columns=["Sr. No."], errors="ignore")
         if not edited_v_master.equals(vehicles_df):
-            save_vehicles_df(edited_v_master)
+            save_vehicles_df(edited_v_master, active_month_year=month_year)
             st.toast("ယာဉ်စာရင်းနှင့် လစာနှုန်းထား ချက်ချင်း Updated ဖြစ်ပါပြီ!", icon="✅")
             st.rerun()
 
@@ -2193,12 +2339,12 @@ elif nav_page == "🗂️ Fleet & Rate Master" and is_admin:
                     if up_v:
                         up_vdf = vehicles_df.copy()
                         up_vdf.iloc[sel_v_idx] = {"Vehicle No.": ev_no, "Vehicle Type": ev_type, "Owner Name": ev_own, "Default Driver": ev_drv, "Basic Salary": ev_sal}
-                        save_vehicles_df(up_vdf)
-                        st.toast(f"{ev_no} ၏ ယာဉ်မောင်းနှင့် လစာနှုန်းထား Updated ဖြစ်ပါပြီ!", icon="✅")
+                        save_vehicles_df(up_vdf, active_month_year=month_year)
+                        st.toast(f"{ev_no} ၏ ယာဉ်မောင်းနှင့် လစာနှုန်းထား ({month_year}) Updated ဖြစ်ပါပြီ!", icon="✅")
                         st.rerun()
                     if del_v:
                         up_vdf = vehicles_df.drop(vehicles_df.index[sel_v_idx]).reset_index(drop=True)
-                        save_vehicles_df(up_vdf)
+                        save_vehicles_df(up_vdf, active_month_year=month_year)
                         st.toast(f"{ev_no} ကို ဖျက်လိုက်ပါပြီ!", icon="🗑️")
                         st.rerun()
         st.markdown("</div>", unsafe_allow_html=True)
@@ -2215,18 +2361,23 @@ elif nav_page == "🗂️ Fleet & Rate Master" and is_admin:
                 if st.form_submit_button("✅ Add Route to Rate Card", use_container_width=True):
                     if nr_name.strip():
                         conn = get_conn()
-                        cur = conn.cursor()
-                        cur.execute("""
-                            INSERT INTO routes_master (route_name, base_rate, fuel_extra, driver_comm)
-                            VALUES (%s, %s, %s, %s)
-                            ON CONFLICT (route_name) DO UPDATE SET
-                                base_rate = EXCLUDED.base_rate,
-                                fuel_extra = EXCLUDED.fuel_extra,
-                                driver_comm = EXCLUDED.driver_comm
-                        """, (nr_name.strip(), float(nr_base), float(nr_fuel), float(nr_comm)))
-                        conn.commit()
-                        cur.close()
-                        conn.close()
+                        try:
+                            cur = conn.cursor()
+                            cur.execute("""
+                                INSERT INTO routes_master (route_name, base_rate, fuel_extra, driver_comm)
+                                VALUES (%s, %s, %s, %s)
+                                ON CONFLICT (route_name) DO UPDATE SET
+                                    base_rate = EXCLUDED.base_rate,
+                                    fuel_extra = EXCLUDED.fuel_extra,
+                                    driver_comm = EXCLUDED.driver_comm
+                            """, (nr_name.strip(), float(nr_base), float(nr_fuel), float(nr_comm)))
+                            conn.commit()
+                            cur.close()
+                        except Exception:
+                            conn.rollback()
+                            raise
+                        finally:
+                            release_conn(conn)
                         st.toast("လမ်းကြောင်းအသစ် ထည့်သွင်းပြီးပါပြီ!", icon="✅")
                         st.rerun()
 
@@ -2294,18 +2445,23 @@ elif nav_page == "🗂️ Fleet & Rate Master" and is_admin:
             if st.form_submit_button("✅ Add Expense Preset", use_container_width=True):
                 if nep_name.strip():
                     conn = get_conn()
-                    cur = conn.cursor()
-                    cur.execute("""
-                        INSERT INTO expense_presets (preset_name, category, description, default_amount)
-                        VALUES (%s, %s, %s, %s)
-                        ON CONFLICT (preset_name) DO UPDATE SET
-                            category = EXCLUDED.category,
-                            description = EXCLUDED.description,
-                            default_amount = EXCLUDED.default_amount
-                    """, (nep_name.strip(), nep_cat, nep_desc.strip() or nep_name.strip(), float(nep_amt)))
-                    conn.commit()
-                    cur.close()
-                    conn.close()
+                    try:
+                        cur = conn.cursor()
+                        cur.execute("""
+                            INSERT INTO expense_presets (preset_name, category, description, default_amount)
+                            VALUES (%s, %s, %s, %s)
+                            ON CONFLICT (preset_name) DO UPDATE SET
+                                category = EXCLUDED.category,
+                                description = EXCLUDED.description,
+                                default_amount = EXCLUDED.default_amount
+                        """, (nep_name.strip(), nep_cat, nep_desc.strip() or nep_name.strip(), float(nep_amt)))
+                        conn.commit()
+                        cur.close()
+                    except Exception:
+                        conn.rollback()
+                        raise
+                    finally:
+                        release_conn(conn)
                     st.toast("ကားပြင်စရိတ် Preset အသစ် ထည့်သွင်းပြီးပါပြီ!", icon="✅")
                     st.rerun()
 
