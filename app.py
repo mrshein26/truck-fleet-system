@@ -78,10 +78,24 @@ st.markdown(
         print-color-adjust: exact !important;
     }}
 
+    /* =====================================================================
+       HIDE STREAMLIT / GITHUB TOOLBAR, FOOTER & HEADER BUTTONS
+       ===================================================================== */
+    #MainMenu {{visibility: hidden !important; display: none !important;}}
+    footer {{visibility: hidden !important; display: none !important;}}
+    [data-testid="stToolbar"] {{display: none !important;}}
+    [data-testid="stDecoration"] {{display: none !important;}}
+    .stAppDeployButton {{display: none !important;}}
+    [data-testid="stHeader"] {{
+        background: transparent !important;
+        visibility: hidden !important;
+        height: 0px !important;
+        display: none !important;
+    }}
+
     /* Force Light Mode for Main Area regardless of OS/Browser Dark Mode */
     .stApp,
-    [data-testid="stAppViewContainer"],
-    [data-testid="stHeader"] {{
+    [data-testid="stAppViewContainer"] {{
         background-color: #F8FAFC !important;
         color: #0F172A !important;
     }}
@@ -248,12 +262,12 @@ st.markdown(
     }}
 
     /* =====================================================================
-       OPTION 2: CLEAN MINIMAL LIGHT CARD + MINI ICON RAIL SIDEBAR
+       DEEP CHARCOAL & AMBER ACCENT SIDEBAR (TRUCK / LOGISTICS VIBE)
        ===================================================================== */
     section[data-testid="stSidebar"] {{
-        background-color: #F8FAFC !important;
-        color: #0F172A !important;
-        border-right: 1px solid #E2E8F0 !important;
+        background-color: #18181B !important;
+        color: #E4E4E7 !important;
+        border-right: 1px solid #27272A !important;
         min-width: {sidebar_width} !important;
         max-width: {sidebar_width} !important;
         width: {sidebar_width} !important;
@@ -261,23 +275,24 @@ st.markdown(
     }}
     section[data-testid="stSidebar"] > div:first-child {{
         padding: {"14px 8px" if is_mini else "18px 16px"} !important;
-        background-color: #F8FAFC !important;
+        background-color: #18181B !important;
     }}
     section[data-testid="stSidebar"] .stMarkdown,
     section[data-testid="stSidebar"] label,
-    section[data-testid="stSidebar"] p {{
-        color: #334155 !important;
+    section[data-testid="stSidebar"] p,
+    section[data-testid="stSidebar"] span {{
+        color: #E4E4E7 !important;
     }}
     section[data-testid="stSidebar"] hr {{
-        border-color: #E2E8F0 !important;
+        border-color: #27272A !important;
         margin: 12px 0 !important;
     }}
 
     /* Sidebar Navigation & Utility Buttons */
     section[data-testid="stSidebar"] .stButton > button {{
-        background-color: transparent !important;
-        color: #334155 !important;
-        border: 1px solid transparent !important;
+        background-color: #27272A !important;
+        color: #E4E4E7 !important;
+        border: 1px solid #3F3F46 !important;
         border-radius: 9px !important;
         font-weight: 500 !important;
         padding: {"8px 0px" if is_mini else "8px 12px"} !important;
@@ -287,8 +302,9 @@ st.markdown(
         min-height: 38px !important;
     }}
     section[data-testid="stSidebar"] .stButton > button:hover {{
-        background-color: #EFF6FF !important;
-        color: #1D4ED8 !important;
+        background-color: #3F3F46 !important;
+        color: #FFFFFF !important;
+        border-color: #F97316 !important;
     }}
     section[data-testid="stSidebar"] .stButton > button p,
     section[data-testid="stSidebar"] .stButton > button span {{
@@ -296,72 +312,85 @@ st.markdown(
         font-size: 0.88rem !important;
     }}
 
-    /* Active Navigation Pill (Soft Blue) */
+    /* Active Navigation Pill (Amber Orange Accent) */
     section[data-testid="stSidebar"] div.element-container:has(.nav-active-marker) + div.element-container div[data-testid="stButton"] > button {{
-        background-color: #EFF6FF !important;
-        color: #1D4ED8 !important;
-        border: 1px solid #BFDBFE !important;
-        font-weight: 600 !important;
+        background-color: #F97316 !important;
+        color: #09090B !important;
+        border: 1px solid #EA580C !important;
+        font-weight: 700 !important;
     }}
     section[data-testid="stSidebar"] div.element-container:has(.nav-active-marker) + div.element-container div[data-testid="stButton"] > button p,
     section[data-testid="stSidebar"] div.element-container:has(.nav-active-marker) + div.element-container div[data-testid="stButton"] > button span {{
-        color: #1D4ED8 !important;
-        font-weight: 600 !important;
+        color: #09090B !important;
+        font-weight: 700 !important;
     }}
 
-    /* Outline Utility Buttons (Backup & Logout) */
+    /* Outline Utility Buttons (Backup) */
     section[data-testid="stSidebar"] div.element-container:has(.util-backup-marker) + div.element-container div[data-testid="stButton"] > button,
     section[data-testid="stSidebar"] .stDownloadButton > button {{
-        background-color: #FFFFFF !important;
-        color: #334155 !important;
-        border: 1px solid #CBD5E1 !important;
+        background-color: #27272A !important;
+        color: #E4E4E7 !important;
+        border: 1px solid #3F3F46 !important;
         border-radius: 9px !important;
         font-weight: 600 !important;
     }}
     section[data-testid="stSidebar"] div.element-container:has(.util-backup-marker) + div.element-container div[data-testid="stButton"] > button:hover,
     section[data-testid="stSidebar"] .stDownloadButton > button:hover {{
-        background-color: #F1F5F9 !important;
-        border-color: #94A3B8 !important;
+        background-color: #3F3F46 !important;
+        border-color: #F97316 !important;
+        color: #FFFFFF !important;
     }}
+
+    /* Logout Button */
     section[data-testid="stSidebar"] div.element-container:has(.util-logout-marker) + div.element-container div[data-testid="stButton"] > button {{
-        background-color: #FFFFFF !important;
-        color: #DC2626 !important;
-        border: 1px solid #FECACA !important;
+        background-color: #27272A !important;
+        color: #F87171 !important;
+        border: 1px solid #7F1D1D !important;
         border-radius: 9px !important;
         font-weight: 600 !important;
     }}
     section[data-testid="stSidebar"] div.element-container:has(.util-logout-marker) + div.element-container div[data-testid="stButton"] > button:hover {{
-        background-color: #FEF2F2 !important;
+        background-color: #450A0A !important;
         border-color: #EF4444 !important;
+        color: #FCA5A5 !important;
     }}
 
     /* Collapse / Expand Toggle Button */
     section[data-testid="stSidebar"] div.element-container:has(.sb-toggle-marker) + div.element-container div[data-testid="stButton"] > button {{
-        background-color: #FFFFFF !important;
-        color: #475569 !important;
-        border: 1px solid #CBD5E1 !important;
+        background-color: #27272A !important;
+        color: #E4E4E7 !important;
+        border: 1px solid #3F3F46 !important;
         border-radius: 8px !important;
         padding: 4px 6px !important;
         min-height: 32px !important;
         justify-content: center !important;
     }}
     section[data-testid="stSidebar"] div.element-container:has(.sb-toggle-marker) + div.element-container div[data-testid="stButton"] > button:hover {{
-        background-color: #EFF6FF !important;
-        border-color: #2563EB !important;
-        color: #2563EB !important;
+        background-color: #3F3F46 !important;
+        border-color: #F97316 !important;
+        color: #F97316 !important;
     }}
 
-    /* Light Dropdowns inside Sidebar */
+    /* Dark Container Card inside Sidebar (Active Period & Vehicle) */
+    section[data-testid="stSidebar"] div[data-testid="stVerticalBlockBorderWrapper"] {{
+        background-color: #202023 !important;
+        border: 1px solid #27272A !important;
+        border-radius: 12px !important;
+        padding: 8px 10px !important;
+        box-shadow: none !important;
+    }}
+
+    /* Dark Dropdowns inside Sidebar */
     section[data-testid="stSidebar"] div[data-baseweb="select"] > div {{
-        background-color: #FFFFFF !important;
-        color: #0F172A !important;
-        border: 1px solid #CBD5E1 !important;
+        background-color: #27272A !important;
+        color: #F4F4F5 !important;
+        border: 1px solid #3F3F46 !important;
         border-radius: 8px !important;
     }}
     section[data-testid="stSidebar"] div[data-baseweb="select"] span,
     section[data-testid="stSidebar"] div[data-baseweb="select"] svg {{
-        color: #0F172A !important;
-        fill: #475569 !important;
+        color: #F4F4F5 !important;
+        fill: #A1A1AA !important;
     }}
 
     .sidebar-section-lbl {{
@@ -369,7 +398,7 @@ st.markdown(
         font-weight: 700;
         letter-spacing: 0.08em;
         text-transform: uppercase;
-        color: #64748B;
+        color: #A1A1AA !important;
         margin: 6px 0 6px 4px;
     }}
     .sidebar-brand-wrap {{
@@ -378,8 +407,8 @@ st.markdown(
         gap: 10px;
     }}
     .sidebar-brand-badge {{
-        background: #2563EB;
-        color: #FFFFFF;
+        background: #F97316;
+        color: #09090B;
         width: 36px;
         height: 36px;
         border-radius: 9px;
@@ -389,57 +418,56 @@ st.markdown(
         font-weight: 800;
         font-size: 17px;
         flex-shrink: 0;
-        box-shadow: 0 2px 6px rgba(37, 99, 235, 0.25);
+        box-shadow: 0 2px 6px rgba(249, 115, 22, 0.3);
     }}
     .sidebar-logo-img {{
         width: 36px;
         height: 36px;
         object-fit: cover;
         border-radius: 9px;
-        border: 1px solid #CBD5E1;
+        border: 1px solid #3F3F46;
         background-color: #FFFFFF;
         flex-shrink: 0;
     }}
     .sidebar-brand-title {{
         font-size: 0.94rem;
         font-weight: 800;
-        color: #0F172A;
+        color: #FFFFFF !important;
         line-height: 1.15;
     }}
     .sidebar-brand-sub {{
         font-size: 0.70rem;
-        color: #64748B;
+        color: #A1A1AA !important;
         margin-top: 1px;
     }}
     .mini-vehicle-badge {{
-        background-color: #FFFFFF;
-        border: 1px solid #CBD5E1;
+        background-color: #27272A;
+        border: 1px solid #F97316;
         border-radius: 8px;
         padding: 6px 2px;
         text-align: center;
         font-size: 0.62rem;
         font-weight: 700;
-        color: #0F172A;
+        color: #F97316 !important;
         margin: 10px 0;
-        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
     }}
     .sidebar-user-row {{
         display: flex;
         align-items: center;
         gap: 6px;
         font-size: 0.76rem;
-        color: #64748B;
+        color: #A1A1AA !important;
         margin-top: 8px;
     }}
     .sidebar-user-badge {{
-        background-color: #FFFFFF;
-        color: #0F172A;
-        border: 1px solid #CBD5E1;
+        background-color: #27272A;
+        color: #F97316 !important;
+        border: 1px solid #3F3F46;
         padding: 1px 6px;
         border-radius: 5px;
         font-family: monospace;
         font-size: 0.72rem;
-        font-weight: 600;
+        font-weight: 700;
     }}
     .sidebar-live-dot {{
         display: inline-block;
@@ -451,7 +479,7 @@ st.markdown(
         margin-right: 2px;
     }}
     .sidebar-live-text {{
-        color: #059669;
+        color: #10B981 !important;
         font-weight: 600;
     }}
 
@@ -2576,7 +2604,7 @@ def convert_excel_bytes_to_pdf(xlsx_bytes, base_filename):
 
 
 # ---------------------------------------------------------
-# Sidebar Navigation & Mini Icon Rail (Option 2 Light Card)
+# Sidebar Navigation & Mini Icon Rail (Deep Charcoal & Amber)
 # ---------------------------------------------------------
 vehicles_df = load_vehicles_df()
 routes_df = load_routes_df()
@@ -2769,8 +2797,8 @@ with st.sidebar:
       )
       st.markdown(
           f"""
-            <div style="font-size:0.78rem; color:#475569; margin-top:4px; padding-top:6px; border-top:1px solid #F1F5F9;">
-                <span style="color:#64748B;">Default Driver:</span> <b style="color:#0F172A;">{esc_html(sb_drv or '-')}</b>
+            <div style="font-size:0.78rem; color:#A1A1AA; margin-top:4px; padding-top:6px; border-top:1px solid #27272A;">
+                <span style="color:#A1A1AA;">Default Driver:</span> <b style="color:#F4F4F5;">{esc_html(sb_drv or '-')}</b>
             </div>
             """,
           unsafe_allow_html=True,
@@ -2790,7 +2818,7 @@ with st.sidebar:
   if not is_mini:
     st.markdown(
         """
-        <div style="display:flex; align-items:center; gap:6px; font-size:0.76rem; color:#64748B; margin-bottom:10px;">
+        <div style="display:flex; align-items:center; gap:6px; font-size:0.76rem; color:#A1A1AA; margin-bottom:10px;">
             <span class="sidebar-live-dot"></span>
             <span class="sidebar-live-text">Live</span>
             <span>• Supabase PostgreSQL</span>
