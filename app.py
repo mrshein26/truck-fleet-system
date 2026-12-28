@@ -1,4 +1,5 @@
 import streamlit as st
+import streamlit.components.v1 as components
 import pandas as pd
 import psycopg2
 from psycopg2 import pool
@@ -197,7 +198,6 @@ st.markdown("""
     }
 
     /* Semantic Button Overrides via Marker Divs */
-    /* 1. Amber Orange (#D97706) for Update Buttons */
     div.btn-amber-marker ~ div[data-testid="stFormSubmitButton"] > button,
     div.element-container:has(.btn-amber-marker) + div.element-container div[data-testid="stFormSubmitButton"] > button {
         background-color: #D97706 !important;
@@ -211,7 +211,6 @@ st.markdown("""
         color: #FFFFFF !important;
     }
 
-    /* 2. Emerald Green (#059669) for Update & Sync Buttons */
     div.element-container:has(.btn-emerald-marker) + div.element-container div[data-testid="stFormSubmitButton"] > button {
         background-color: #059669 !important;
         color: #FFFFFF !important;
@@ -224,7 +223,6 @@ st.markdown("""
         color: #FFFFFF !important;
     }
 
-    /* 3. Soft Red Danger Button (#FEF2F2 bg + #DC2626 text/border) for Delete Buttons */
     div.element-container:has(.btn-danger-marker) + div.element-container div[data-testid="stFormSubmitButton"] > button {
         background-color: #FEF2F2 !important;
         color: #DC2626 !important;
@@ -239,7 +237,6 @@ st.markdown("""
         font-weight: 600 !important;
     }
 
-    /* 4. Royal Blue (#2563EB) explicit marker */
     div.element-container:has(.btn-royal-marker) + div.element-container div[data-testid="stFormSubmitButton"] > button {
         background-color: #2563EB !important;
         color: #FFFFFF !important;
@@ -319,7 +316,6 @@ st.markdown("""
         color: #FFFFFF !important;
         font-weight: 600 !important;
     }
-    /* Force hide default radio circles completely across all Streamlit versions */
     section[data-testid="stSidebar"] div[role="radiogroup"] > label > div:first-child,
     section[data-testid="stSidebar"] div[role="radiogroup"] input[type="radio"] {
         display: none !important;
@@ -358,7 +354,6 @@ st.markdown("""
         border-color: #475569 !important;
     }
 
-    /* Sidebar Section Labels */
     .sidebar-section-lbl {
         font-size: 0.72rem;
         font-weight: 700;
@@ -407,7 +402,6 @@ st.markdown("""
         font-weight: 600;
     }
 
-    /* Sidebar Buttons */
     section[data-testid="stSidebar"] .stDownloadButton > button,
     section[data-testid="stSidebar"] .stButton > button {
         background-color: #1E293B !important;
@@ -426,7 +420,6 @@ st.markdown("""
         color: #F8FAFC !important;
     }
 
-    /* Center Table Headers across Dataframes & Data Editors */
     div[data-testid="stDataFrame"] [role="columnheader"],
     div[data-testid="stDataEditor"] [role="columnheader"] {
         text-align: center !important;
@@ -439,7 +432,6 @@ st.markdown("""
         width: 100% !important;
     }
 
-    /* Sidebar Brand Logo + Title */
     .sidebar-brand-wrap {
         display: flex;
         align-items: center;
@@ -839,6 +831,37 @@ def safe_str(val, default=""):
     return s
 
 
+def filter_entry_trips(df):
+    """Filter strictly to rows that contain actual entry data (excludes blank rows)."""
+    if df is None or df.empty:
+        return pd.DataFrame(columns=[
+            "Date", "Status", "Route (Warehouse)", "Base Rate", "Fuel Extra",
+            "Empty", "Empty Night", "Night Over", "Day Over", "Diesel", "Driver Comm.", "Remark"
+        ])
+    d = df.copy()
+    num_cols = ["Base Rate", "Fuel Extra", "Empty", "Empty Night", "Night Over", "Day Over", "Diesel", "Driver Comm."]
+    for c in num_cols:
+        if c not in d.columns:
+            d[c] = 0.0
+        d[c] = pd.to_numeric(d[c], errors="coerce").fillna(0.0)
+    route_clean = d["Route (Warehouse)"].apply(lambda x: safe_str(x, "")) if "Route (Warehouse)" in d.columns else ""
+    remark_clean = d["Remark"].apply(lambda x: safe_str(x, "")) if "Remark" in d.columns else ""
+    has_money = d[num_cols].sum(axis=1) > 0
+    has_text = (route_clean != "") | (remark_clean != "")
+    return d[has_money | has_text].reset_index(drop=True)
+
+
+def filter_entry_expenses(df):
+    """Filter strictly to expense rows that contain actual entry data."""
+    if df is None or df.empty:
+        return pd.DataFrame(columns=["Date", "Category", "Description", "Voucher No.", "Amount"])
+    d = df.copy()
+    d["Amount"] = pd.to_numeric(d.get("Amount", 0), errors="coerce").fillna(0.0)
+    desc_clean = d["Description"].apply(lambda x: safe_str(x, "")) if "Description" in d.columns else ""
+    vouch_clean = d["Voucher No."].apply(lambda x: safe_str(x, "")) if "Voucher No." in d.columns else ""
+    return d[(desc_clean != "") | (vouch_clean != "") | (d["Amount"] > 0)].reset_index(drop=True)
+
+
 def load_vehicles_df():
     conn = get_conn()
     try:
@@ -857,18 +880,17 @@ def sync_vehicle_master_to_salary_settings(df, target_month_year=None):
         cur = conn.cursor()
         for _, r in df.iterrows():
             v_no = safe_str(r.get("Vehicle No."))
-            if v_no:
-                if target_month_year:
-                    cur.execute(
-                        "UPDATE salary_settings SET driver_name = %s, owner_name = %s, basic_salary = %s WHERE vehicle_no = %s AND month_year = %s",
-                        (
-                            safe_str(r.get("Default Driver")),
-                            safe_str(r.get("Owner Name"), "Ko Shein Mon"),
-                            safe_int(r.get("Basic Salary", 200000), 200000),
-                            v_no,
-                            target_month_year
-                        )
+            if v_no and target_month_year:
+                cur.execute(
+                    "UPDATE salary_settings SET driver_name = %s, owner_name = %s, basic_salary = %s WHERE vehicle_no = %s AND month_year = %s",
+                    (
+                        safe_str(r.get("Default Driver")),
+                        safe_str(r.get("Owner Name"), "Ko Shein Mon"),
+                        safe_int(r.get("Basic Salary", 200000), 200000),
+                        v_no,
+                        target_month_year
                     )
+                )
         conn.commit()
         cur.close()
     except Exception:
@@ -1256,12 +1278,12 @@ def export_full_json_backup():
         release_conn(conn)
 
 
-# Initialize Cloud Database Tables
 init_db()
 
 
 # ---------------------------------------------------------
 # Driver Pay Slip Data Builder & 2-Up A4 Portrait Sheet
+# (Paid By REMOVED — Received By only)
 # ---------------------------------------------------------
 def collect_driver_payslips_from_db(m_yr, target_veh=None):
     reg_df = load_vehicles_df()
@@ -1275,7 +1297,7 @@ def collect_driver_payslips_from_db(m_yr, target_veh=None):
         def_sal = int(v_row.iloc[0]["Basic Salary"]) if not v_row.empty else 200000
 
         sal_s = load_salary_setting(m_yr, veh, def_drv, def_own, def_sal)
-        t_sub = load_trips_df(m_yr, veh)
+        t_sub = filter_entry_trips(load_trips_df(m_yr, veh))
 
         valid_trips = t_sub[t_sub["Status"] == "Trip"].copy() if not t_sub.empty else pd.DataFrame()
         total_trips = int(len(valid_trips))
@@ -1435,7 +1457,7 @@ def add_driver_payslip_sheet(wb, payslips):
             extra_amt = sum(r["amount"] for r in p["routes"][10:])
             routes_list.append({"route": "Additional Routes", "count": extra_cnt, "rate": 0, "amount": extra_amt})
 
-        body_rows = max(7, len(routes_list) + 1)
+        body_rows = max(6, len(routes_list) + 1)
         left_items = [
             ("Basic Salary", p["basic_salary"], False),
             ("Trip Commission", p["total_comm"], False),
@@ -1525,16 +1547,12 @@ def add_driver_payslip_sheet(wb, payslips):
         ws.row_dimensions[cur_r].height = 23
         cur_r += 1
 
-        ws.merge_cells(start_row=cur_r, start_column=1, end_row=cur_r, end_column=3)
-        c_s1 = ws.cell(row=cur_r, column=1, value=f"Paid By ({p['owner_name']}): ______________________")
-        c_s1.font = f_reg
-        c_s1.alignment = Alignment(horizontal="left", vertical="bottom")
-
+        # Paid By REMOVED — Received By only
         ws.merge_cells(start_row=cur_r, start_column=4, end_row=cur_r, end_column=7)
         c_s2 = ws.cell(row=cur_r, column=4, value=f"Received By ({p['driver_name']}): ______________________")
         c_s2.font = f_reg
         c_s2.alignment = Alignment(horizontal="right", vertical="bottom")
-        ws.row_dimensions[cur_r].height = 26
+        ws.row_dimensions[cur_r].height = 28
         cur_r += 1
 
         if i % 2 == 0 and i < len(payslips) - 1:
@@ -1552,9 +1570,13 @@ def add_driver_payslip_sheet(wb, payslips):
 
 
 # ---------------------------------------------------------
-# Excel & PDF Export Engine
+# Excel & PDF Export Engine (ENTRY DATA ONLY — No Empty Rows)
 # ---------------------------------------------------------
 def populate_vehicle_sheet(ws, veh, m_yr, owner, driver, trips_df, exp_df, basic_sal, drv_ded):
+    # Filter to strictly actual entry rows
+    trips_df = filter_entry_trips(trips_df)
+    exp_df = filter_entry_expenses(exp_df)
+
     ws.views.sheetView[0].showGridLines = True
     ws.page_setup.paperSize = ws.PAPERSIZE_A4
     ws.page_setup.orientation = ws.ORIENTATION_LANDSCAPE
@@ -1630,41 +1652,49 @@ def populate_vehicle_sheet(ws, veh, m_yr, owner, driver, trips_df, exp_df, basic
         c.border = grid_b
 
     start_r = 5
-    max_rows = max(31, len(trips_df))
+    max_rows = max(1, len(trips_df))
     end_r = start_r + max_rows - 1
 
-    for idx in range(max_rows):
-        r = start_r + idx
-        ws.row_dimensions[r].height = 16.5
-        r_fill = fill_zebra if idx % 2 == 1 else PatternFill(fill_type=None)
+    if len(trips_df) == 0:
+        ws.merge_cells(f"A{start_r}:P{start_r}")
+        c_empty = ws.cell(row=start_r, column=1, value="No trip entries recorded for this period.")
+        c_empty.font = Font(name="Calibri", size=9, italic=True, color="64748B")
+        c_empty.alignment = Alignment(horizontal="center", vertical="center")
+        for ci in range(1, 17):
+            ws.cell(row=start_r, column=ci).border = grid_b
+        ws.row_dimensions[start_r].height = 20
+    else:
+        for idx in range(len(trips_df)):
+            r = start_r + idx
+            ws.row_dimensions[r].height = 17.5
+            r_fill = fill_zebra if idx % 2 == 1 else PatternFill(fill_type=None)
 
-        ws.cell(row=r, column=1, value=f'=IF(C{r}="Trip", COUNTIF($C$5:C{r}, "Trip"), "")').alignment = Alignment(horizontal="center", vertical="center")
-        c_dt = ws.cell(row=r, column=2)
-        c_dt.number_format = "DD-MM-YYYY"
-        c_dt.alignment = Alignment(horizontal="center", vertical="center")
-        ws.cell(row=r, column=3).alignment = Alignment(horizontal="center", vertical="center")
-        ws.cell(row=r, column=4).alignment = Alignment(horizontal="left", vertical="center")
+            ws.cell(row=r, column=1, value=f'=IF(C{r}="Trip", COUNTIF($C$5:C{r}, "Trip"), "")').alignment = Alignment(horizontal="center", vertical="center")
+            c_dt = ws.cell(row=r, column=2)
+            c_dt.number_format = "DD-MM-YYYY"
+            c_dt.alignment = Alignment(horizontal="center", vertical="center")
+            ws.cell(row=r, column=3).alignment = Alignment(horizontal="center", vertical="center")
+            ws.cell(row=r, column=4).alignment = Alignment(horizontal="left", vertical="center")
 
-        for ci in [5, 6, 8, 9, 10, 11, 13, 15]:
-            c = ws.cell(row=r, column=ci)
-            c.number_format = num_fmt
-            c.alignment = Alignment(horizontal="right", vertical="center")
+            for ci in [5, 6, 8, 9, 10, 11, 13, 15]:
+                c = ws.cell(row=r, column=ci)
+                c.number_format = num_fmt
+                c.alignment = Alignment(horizontal="right", vertical="center")
 
-        c_tr = ws.cell(row=r, column=7, value=f'=IF(SUM(E{r}:F{r})=0, "", SUM(E{r}:F{r}))')
-        c_tr.number_format = num_fmt
-        c_tr.alignment = Alignment(horizontal="right", vertical="center")
+            c_tr = ws.cell(row=r, column=7, value=f'=IF(SUM(E{r}:F{r})=0, "", SUM(E{r}:F{r}))')
+            c_tr.number_format = num_fmt
+            c_tr.alignment = Alignment(horizontal="right", vertical="center")
 
-        c_gr = ws.cell(row=r, column=12, value=f'=IF((N(G{r})+SUM(H{r}:K{r}))=0, "", N(G{r})+SUM(H{r}:K{r}))')
-        c_gr.number_format = num_fmt
-        c_gr.alignment = Alignment(horizontal="right", vertical="center")
+            c_gr = ws.cell(row=r, column=12, value=f'=IF((N(G{r})+SUM(H{r}:K{r}))=0, "", N(G{r})+SUM(H{r}:K{r}))')
+            c_gr.number_format = num_fmt
+            c_gr.alignment = Alignment(horizontal="right", vertical="center")
 
-        c_nb = ws.cell(row=r, column=14, value=f'=IF(AND(L{r}="", M{r}=""), "", N(L{r})-N(M{r}))')
-        c_nb.number_format = num_fmt
-        c_nb.alignment = Alignment(horizontal="right", vertical="center")
+            c_nb = ws.cell(row=r, column=14, value=f'=IF(AND(L{r}="", M{r}=""), "", N(L{r})-N(M{r}))')
+            c_nb.number_format = num_fmt
+            c_nb.alignment = Alignment(horizontal="right", vertical="center")
 
-        ws.cell(row=r, column=16).alignment = Alignment(horizontal="left", vertical="center")
+            ws.cell(row=r, column=16).alignment = Alignment(horizontal="left", vertical="center")
 
-        if idx < len(trips_df):
             row_d = trips_df.iloc[idx]
             if pd.notna(row_d.get("Date")):
                 ws.cell(row=r, column=2, value=pd.to_datetime(row_d["Date"]).date())
@@ -1680,12 +1710,12 @@ def populate_vehicle_sheet(ws, veh, m_yr, owner, driver, trips_df, exp_df, basic
                     ws.cell(row=r, column=ci, value=float(val))
             ws.cell(row=r, column=16, value=row_d.get("Remark", ""))
 
-        for ci in range(1, 17):
-            c = ws.cell(row=r, column=ci)
-            c.font = f_reg
-            if r_fill.fill_type:
-                c.fill = r_fill
-            c.border = grid_b
+            for ci in range(1, 17):
+                c = ws.cell(row=r, column=ci)
+                c.font = f_reg
+                if r_fill.fill_type:
+                    c.fill = r_fill
+                c.border = grid_b
 
     ws.conditional_formatting.add(f"C{start_r}:C{end_r}", CellIsRule(operator="equal", formula=['"Trip"'],
         fill=PatternFill(start_color="DCFCE7", end_color="DCFCE7", fill_type="solid"),
@@ -1699,7 +1729,7 @@ def populate_vehicle_sheet(ws, veh, m_yr, owner, driver, trips_df, exp_df, basic
 
     tot_r = end_r + 1
     ws.row_dimensions[tot_r].height = 20
-    ws.cell(row=tot_r, column=1, value=f"=MAX(A{start_r}:A{end_r})").alignment = Alignment(horizontal="center", vertical="center")
+    ws.cell(row=tot_r, column=1, value=f"=IF(COUNT(A{start_r}:A{end_r})=0,0,MAX(A{start_r}:A{end_r}))").alignment = Alignment(horizontal="center", vertical="center")
     ws.cell(row=tot_r, column=2, value="TOTAL TRIPS").alignment = Alignment(horizontal="left", vertical="center")
     for ci in [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]:
         cl = get_column_letter(ci)
@@ -1712,7 +1742,7 @@ def populate_vehicle_sheet(ws, veh, m_yr, owner, driver, trips_df, exp_df, basic
         c.fill = fill_total
         c.border = total_b
 
-    ws.row_dimensions[tot_r + 1].height = 8
+    ws.row_dimensions[tot_r + 1].height = 10
     exp_hdr_r = tot_r + 2
     ws.row_dimensions[exp_hdr_r].height = 20
 
@@ -1738,25 +1768,33 @@ def populate_vehicle_sheet(ws, veh, m_yr, owner, driver, trips_df, exp_df, basic
         c.border = grid_b
 
     exp_s = exp_sub_r + 1
-    exp_rows_cnt = max(8, len(exp_df))
+    exp_rows_cnt = max(1, len(exp_df))
     exp_e = exp_s + exp_rows_cnt - 1
 
-    for idx in range(exp_rows_cnt):
-        r = exp_s + idx
-        ws.row_dimensions[r].height = 17
-        ws.cell(row=r, column=1, value=idx + 1).alignment = Alignment(horizontal="center", vertical="center")
-        cdt = ws.cell(row=r, column=2)
-        cdt.number_format = "DD-MM-YYYY"
-        cdt.alignment = Alignment(horizontal="center", vertical="center")
-        ws.cell(row=r, column=3).alignment = Alignment(horizontal="center", vertical="center")
-        ws.merge_cells(f"D{r}:E{r}")
-        ws.cell(row=r, column=4).alignment = Alignment(horizontal="left", vertical="center")
-        ws.cell(row=r, column=6).alignment = Alignment(horizontal="center", vertical="center")
-        camt = ws.cell(row=r, column=7)
-        camt.number_format = num_fmt
-        camt.alignment = Alignment(horizontal="right", vertical="center")
+    if len(exp_df) == 0:
+        ws.merge_cells(f"A{exp_s}:G{exp_s}")
+        c_eempty = ws.cell(row=exp_s, column=1, value="No maintenance expenses recorded.")
+        c_eempty.font = Font(name="Calibri", size=9, italic=True, color="64748B")
+        c_eempty.alignment = Alignment(horizontal="center", vertical="center")
+        for ci in range(1, 8):
+            ws.cell(row=exp_s, column=ci).border = grid_b
+        ws.row_dimensions[exp_s].height = 18
+    else:
+        for idx in range(len(exp_df)):
+            r = exp_s + idx
+            ws.row_dimensions[r].height = 17.5
+            ws.cell(row=r, column=1, value=idx + 1).alignment = Alignment(horizontal="center", vertical="center")
+            cdt = ws.cell(row=r, column=2)
+            cdt.number_format = "DD-MM-YYYY"
+            cdt.alignment = Alignment(horizontal="center", vertical="center")
+            ws.cell(row=r, column=3).alignment = Alignment(horizontal="center", vertical="center")
+            ws.merge_cells(f"D{r}:E{r}")
+            ws.cell(row=r, column=4).alignment = Alignment(horizontal="left", vertical="center")
+            ws.cell(row=r, column=6).alignment = Alignment(horizontal="center", vertical="center")
+            camt = ws.cell(row=r, column=7)
+            camt.number_format = num_fmt
+            camt.alignment = Alignment(horizontal="right", vertical="center")
 
-        if idx < len(exp_df):
             er = exp_df.iloc[idx]
             if pd.notna(er.get("Date")):
                 ws.cell(row=r, column=2, value=pd.to_datetime(er["Date"]).date())
@@ -1766,10 +1804,10 @@ def populate_vehicle_sheet(ws, veh, m_yr, owner, driver, trips_df, exp_df, basic
             if pd.notna(er.get("Amount")) and float(er["Amount"]) != 0:
                 ws.cell(row=r, column=7, value=float(er["Amount"]))
 
-        for ci in range(1, 8):
-            c = ws.cell(row=r, column=ci)
-            c.font = f_reg
-            c.border = grid_b
+            for ci in range(1, 8):
+                c = ws.cell(row=r, column=ci)
+                c.font = f_reg
+                c.border = grid_b
 
     exp_tot_r = exp_e + 1
     ws.row_dimensions[exp_tot_r].height = 20
@@ -1825,7 +1863,8 @@ def populate_vehicle_sheet(ws, veh, m_yr, owner, driver, trips_df, exp_df, basic
             else:
                 c.border = grid_b
 
-    ws.print_area = f"A1:P{exp_tot_r}"
+    last_print_row = max(exp_tot_r, r0 + 8)
+    ws.print_area = f"A1:P{last_print_row}"
     col_widths = {
         1: 8, 2: 11.5, 3: 12, 4: 21, 5: 11, 6: 10.5, 7: 11.5,
         8: 10, 9: 10.5, 10: 10, 11: 10, 12: 12.5, 13: 11, 14: 12.5, 15: 11.5, 16: 22
@@ -2099,8 +2138,8 @@ def get_fleet_summary_df(m_yr):
     for _, vrow in vehicles_df.iterrows():
         v_no = vrow["Vehicle No."]
         sal_d = load_salary_setting(m_yr, v_no, vrow["Default Driver"], vrow["Owner Name"], int(vrow["Basic Salary"]))
-        t_v = t_all[t_all["Vehicle No."] == v_no] if not t_all.empty else pd.DataFrame()
-        e_v = e_all[e_all["Vehicle No."] == v_no] if not e_all.empty else pd.DataFrame()
+        t_v = filter_entry_trips(t_all[t_all["Vehicle No."] == v_no]) if not t_all.empty else pd.DataFrame()
+        e_v = filter_entry_expenses(e_all[e_all["Vehicle No."] == v_no]) if not e_all.empty else pd.DataFrame()
 
         t_cnt = int((t_v["Status"] == "Trip").sum()) if not t_v.empty else 0
         g_inc = float(t_v[["Base Rate", "Fuel Extra", "Empty", "Empty Night", "Night Over", "Day Over"]].sum().sum()) if not t_v.empty else 0.0
@@ -2295,7 +2334,7 @@ if nav_page == "Executive Dashboard" and is_admin:
 
 
 # =========================================================
-# PAGE 2: DAILY OPERATIONS (KPI STRIP + NAN FIX + ROYAL/AMBER/RED)
+# PAGE 2: DAILY OPERATIONS
 # =========================================================
 elif nav_page == "Daily Operations":
     sal_setting = load_salary_setting(month_year, selected_vehicle, default_driver, default_owner, default_sal)
@@ -2648,14 +2687,14 @@ elif nav_page == "Daily Operations":
     ):
         save_salary_setting(month_year, selected_vehicle, driver_input, owner_input, b_sal_in, d_ded_in)
 
-    df_t_num = edited_t.fillna(0)
-    trips_cnt = int((df_t_num["Status"] == "Trip").sum())
-    gross_inc = float(df_t_num[["Base Rate", "Fuel Extra", "Empty", "Empty Night", "Night Over", "Day Over"]].sum().sum())
-    tot_dsl = float(df_t_num["Diesel"].sum())
+    df_t_num = filter_entry_trips(edited_t)
+    trips_cnt = int((df_t_num["Status"] == "Trip").sum()) if not df_t_num.empty else 0
+    gross_inc = float(df_t_num[["Base Rate", "Fuel Extra", "Empty", "Empty Night", "Night Over", "Day Over"]].sum().sum()) if not df_t_num.empty else 0.0
+    tot_dsl = float(df_t_num["Diesel"].sum()) if not df_t_num.empty else 0.0
     net_op = gross_inc - tot_dsl
-    tot_comm = float(df_t_num["Driver Comm."].sum())
+    tot_comm = float(df_t_num["Driver Comm."].sum()) if not df_t_num.empty else 0.0
     tot_drv = tot_comm + b_sal_in - d_ded_in
-    tot_mnt = float(edited_e.fillna(0)["Amount"].sum())
+    tot_mnt = float(filter_entry_expenses(edited_e)["Amount"].sum())
     own_net = net_op - tot_drv - tot_mnt
 
     with col_fin:
@@ -2703,7 +2742,7 @@ elif nav_page == "Daily Operations":
 
 
 # =========================================================
-# PAGE 3: FLEET & RATE MASTER (ROYAL BLUE / EMERALD / AMBER / SOFT RED)
+# PAGE 3: FLEET & RATE MASTER
 # =========================================================
 elif nav_page == "Fleet & Rate Master" and is_admin:
     st.markdown(f"""
@@ -3147,235 +3186,303 @@ elif nav_page == "Fleet & Rate Master" and is_admin:
 
 
 # =========================================================
-# PAGE 4: REPORTS & EXPORT (PIXEL-PERFECT MATCH)
+# PAGE 4: REPORTS & EXPORT (OPTION 3: SPLIT-SCREEN LIVE A4 PREVIEW)
 # =========================================================
 elif nav_page == "Reports & Export":
     st.markdown(f"""
-    <div style="display:flex; align-items:center; justify-content:space-between; background:#FFFFFF; border:1px solid #E2E8F0; border-radius:12px; padding:18px 24px; margin-bottom:20px; box-shadow:0 2px 6px rgba(15,23,42,0.03);">
+    <div style="display:flex; align-items:center; justify-content:space-between; background:#FFFFFF; border:1px solid #E2E8F0; border-radius:12px; padding:16px 22px; margin-bottom:18px; box-shadow:0 2px 6px rgba(15,23,42,0.03);">
         <div>
             <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-                <span style="font-size:1.35rem; font-weight:800; color:#0F172A; line-height:1.2;">A4 Print-Ready Reports & Export</span>
+                <span style="font-size:1.3rem; font-weight:800; color:#0F172A; line-height:1.2;">Reports & Export Builder — Live A4 Preview</span>
                 <span style="background:#2563EB; color:#FFFFFF; padding:3px 11px; border-radius:999px; font-weight:700; font-size:0.78rem;">{month_year}</span>
                 <span style="background:#2563EB; color:#FFFFFF; padding:3px 11px; border-radius:999px; font-weight:700; font-size:0.78rem;">Active: {selected_vehicle}</span>
             </div>
-            <div style="font-size:0.86rem; color:#475569; margin-top:6px;">
-                လက်ရှိရွေးချယ်ထားသော ယာဉ် <b>{selected_vehicle}</b> အတွက် ခရီးစဉ်စာရင်းချုပ် သီးသန့်၊ Pay Slip သီးသန့် (သို့မဟုတ်) ၂ မျိုးတွဲ ဖိုင်များကို စိတ်ကြိုက်ခွဲထုတ်နိုင်ပါသည်။
-            </div>
-            <div style="font-size:0.78rem; color:#94A3B8; margin-top:2px;">
-                Extract customized trip reports, pay slips, or combined dual-page documents for active vehicle {selected_vehicle}
+            <div style="font-size:0.84rem; color:#64748B; margin-top:4px;">
+                Entry Data အစစ်အမှန်များသာ (အလွတ်တန်းမပါဘဲ) တိုက်ရိုက် Live Preview စစ်ဆေးပြီး Excel / PDF ထုတ်ယူနိုင်ပါသည်။
             </div>
         </div>
     </div>
     """, unsafe_allow_html=True)
 
     m_clean = month_year.replace("/", "-")
-    c1, c2, c3 = st.columns(3, gap="medium")
+    sal_s = load_salary_setting(month_year, selected_vehicle, default_driver, default_owner, default_sal)
+    valid_trips = filter_entry_trips(load_trips_df(month_year, selected_vehicle))
+    valid_maint = filter_entry_expenses(load_expenses_df(month_year, selected_vehicle))
 
-    # ---------------- CARD 01 ----------------
-    with c1:
+    col_ctrl, col_prev = st.columns([0.36, 0.64], gap="large")
+
+    with col_ctrl:
         with st.container(border=True):
-            st.markdown(f"""
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-                <span style="font-size:1.05rem; font-weight:800; color:#0F172A;">Trip & Expense Report</span>
-                <span style="background:#F8FAFC; color:#475569; border:1px solid #CBD5E1; font-size:0.76rem; font-weight:700; padding:2px 8px; border-radius:6px;">01</span>
-            </div>
-            <div style="font-size:0.85rem; color:#475569; line-height:1.55; min-height:84px; margin-bottom:10px;">
-                <b>{selected_vehicle}</b> ({veh_type}) ၏ နေ့စဉ်ခရီးစဉ်ဇယား၊ ကားပြင်စရိတ်နှင့် Owner Net Balance စာရင်းချုပ် <b>(A4 Landscape သီးသန့်)</b>။
-            </div>
-            <div style="min-height:46px;"></div>
-            <hr style="border:none; border-top:1px solid #F1F5F9; margin:10px 0 12px 0;"/>
-            """, unsafe_allow_html=True)
+            st.markdown("#### Export Configuration")
 
-            trip_only_xlsx = build_fleet_workbook_from_db(
-                month_year, target_veh=selected_vehicle, include_trip_sheets=True, include_payslips=False
+            report_options = [
+                "Trip & Expense Report (A4 Landscape)",
+                "Driver Pay Slip (A4 Portrait)",
+                "Combined Full Report (2-in-1)",
+            ]
+            if is_admin:
+                report_options.append("All-Fleet Consolidated Master")
+
+            report_type = st.selectbox("Report Type", options=report_options, key="opt3_report_type")
+
+            ps_scope = "Single Driver"
+            if report_type in ["Driver Pay Slip (A4 Portrait)", "Combined Full Report (2-in-1)"]:
+                ps_scope = st.radio(
+                    "Pay Slip Scope",
+                    options=["Single Driver", "All Drivers (2/pg)"],
+                    horizontal=True,
+                    key="opt3_ps_scope"
+                )
+
+            st.markdown("**Include Preview Sections**")
+            show_trips = st.checkbox("Monthly Trip Log (Entry Data Only)", value=True, key="opt3_chk_trips")
+            show_maint = st.checkbox("Maintenance & Other Expenses", value=True, key="opt3_chk_maint")
+            show_summary = st.checkbox("Monthly Financial Summary", value=True, key="opt3_chk_summary")
+            show_sig = st.checkbox("Received By Signature Line", value=True, key="opt3_chk_sig")
+
+            st.divider()
+
+            # Resolve workbook settings based on selection
+            if report_type == "Trip & Expense Report (A4 Landscape)":
+                target_v, inc_t, inc_p = selected_vehicle, True, False
+                fname = f"{selected_vehicle}_{m_clean}_Trip_Expense_Report"
+            elif report_type == "Driver Pay Slip (A4 Portrait)":
+                is_single = (ps_scope == "Single Driver")
+                target_v = selected_vehicle if is_single else None
+                inc_t, inc_p = False, True
+                fname = f"{selected_vehicle}_{m_clean}_PaySlip" if is_single else f"All_Drivers_{m_clean}_PaySlips"
+            elif report_type == "Combined Full Report (2-in-1)":
+                target_v, inc_t, inc_p = selected_vehicle, True, True
+                fname = f"{selected_vehicle}_{m_clean}_Full_Report_And_PaySlip"
+            else:
+                target_v, inc_t, inc_p = None, True, True
+                fname = f"All_Fleet_Master_Report_{m_clean}"
+
+            export_xlsx = build_fleet_workbook_from_db(
+                month_year, target_veh=target_v, include_trip_sheets=inc_t, include_payslips=inc_p
             )
-            trip_only_name = f"{selected_vehicle}_{m_clean}_Trip_Expense_Report"
 
-            b1_1, b1_2 = st.columns(2, gap="small")
-            with b1_1:
+            b1, b2 = st.columns(2, gap="small")
+            with b1:
                 st.download_button(
-                    label="Download Excel (.xlsx)",
-                    data=trip_only_xlsx,
-                    file_name=f"{trip_only_name}.xlsx",
+                    label="Download Excel",
+                    data=export_xlsx,
+                    file_name=f"{fname}.xlsx",
                     mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                     use_container_width=True
                 )
-            with b1_2:
-                if st.button("Generate PDF", key="btn_pdf_trip_only", use_container_width=True):
-                    with st.spinner("Generating..."):
+            with b2:
+                if st.button("Generate PDF", key="opt3_btn_pdf", use_container_width=True):
+                    with st.spinner("Generating PDF..."):
                         try:
-                            st.session_state["pdf_trip_only"] = convert_excel_bytes_to_pdf(trip_only_xlsx, trip_only_name)
-                            st.toast("Trip Report PDF ဖိုင် အသင့်ဖြစ်ပါပြီ!")
+                            st.session_state["opt3_pdf_bytes"] = convert_excel_bytes_to_pdf(export_xlsx, fname)
+                            st.session_state["opt3_pdf_name"] = f"{fname}.pdf"
+                            st.toast("PDF ဖိုင် အသင့်ဖြစ်ပါပြီ!")
                         except Exception as e:
                             st.error(f"PDF Error: {e}")
 
-            if "pdf_trip_only" in st.session_state:
+            if "opt3_pdf_bytes" in st.session_state and st.session_state.get("opt3_pdf_name") == f"{fname}.pdf":
                 st.markdown('<div class="ready-pdf-badge">✓ Ready: Download PDF</div>', unsafe_allow_html=True)
                 st.download_button(
-                    label="Save Trip Report PDF",
-                    data=st.session_state["pdf_trip_only"],
-                    file_name=f"{trip_only_name}.pdf",
+                    label="Save PDF File",
+                    data=st.session_state["opt3_pdf_bytes"],
+                    file_name=st.session_state["opt3_pdf_name"],
                     mime="application/pdf",
-                    key="dl_pdf_trip_only",
+                    key="opt3_dl_pdf",
                     use_container_width=True
                 )
 
-    # ---------------- CARD 02 ----------------
-    with c2:
-        with st.container(border=True):
-            st.markdown("""
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-                <span style="font-size:1.05rem; font-weight:800; color:#0F172A;">Driver Pay Slips</span>
-                <span style="background:#F8FAFC; color:#475569; border:1px solid #CBD5E1; font-size:0.76rem; font-weight:700; padding:2px 8px; border-radius:6px;">02</span>
-            </div>
-            <div style="font-size:0.85rem; color:#475569; line-height:1.55; min-height:84px; margin-bottom:10px;">
-                ကားအမြတ်စာရင်း မပါဝင်ဘဲ ယာဉ်မောင်းလစာနှင့် လမ်းကြောင်းအလိုက် ကော်မရှင်အသေးစိတ် <b>Pay Slip သီးသန့်</b> (A4 Portrait)။
-            </div>
-            """, unsafe_allow_html=True)
+    with col_prev:
+        def fmt_num(v):
+            return f"{v:,.0f}" if v != 0 else ""
 
-            st.markdown('<div style="min-height:46px; display:flex; align-items:center; background:#F8FAFC; border:1px solid #E2E8F0; border-radius:8px; padding:4px 10px;">', unsafe_allow_html=True)
-            ps_scope = st.radio(
-                "Pay Slip Scope",
-                options=["Single Driver", "All Drivers (2/pg)"],
-                horizontal=True,
-                label_visibility="collapsed",
-                key="ps_scope_radio"
-            )
-            st.markdown('</div><hr style="border:none; border-top:1px solid #F1F5F9; margin:10px 0 12px 0;"/>', unsafe_allow_html=True)
+        trips_rows_html = ""
+        sum_base = sum_fuel = sum_rate = sum_empty = sum_enight = sum_nover = sum_dover = sum_gross = sum_diesel = sum_net = sum_comm = 0.0
+        trip_count = 0
 
-            is_single_ps = (ps_scope == "Single Driver")
-            ps_target = selected_vehicle if is_single_ps else None
-            ps_name = f"{selected_vehicle}_{m_clean}_PaySlip" if is_single_ps else f"All_Drivers_{m_clean}_PaySlips"
+        if len(valid_trips) == 0:
+            trips_rows_html = '<tr><td colspan="15" style="text-align:center; padding:12px; color:#64748B; font-style:italic;">No trip entries recorded.</td></tr>'
+        else:
+            for idx, r in valid_trips.iterrows():
+                is_trip = safe_str(r.get("Status"), "Trip") == "Trip"
+                if is_trip:
+                    trip_count += 1
+                b = float(r.get("Base Rate", 0) or 0)
+                f = float(r.get("Fuel Extra", 0) or 0)
+                tr = b + f
+                e = float(r.get("Empty", 0) or 0)
+                en = float(r.get("Empty Night", 0) or 0)
+                no = float(r.get("Night Over", 0) or 0)
+                do = float(r.get("Day Over", 0) or 0)
+                g = tr + e + en + no + do
+                d = float(r.get("Diesel", 0) or 0)
+                nb = g - d
+                cm = float(r.get("Driver Comm.", 0) or 0)
 
-            ps_only_xlsx = build_fleet_workbook_from_db(
-                month_year, target_veh=ps_target, include_trip_sheets=False, include_payslips=True
-            )
+                sum_base += b; sum_fuel += f; sum_rate += tr
+                sum_empty += e; sum_enight += en; sum_nover += no; sum_dover += do
+                sum_gross += g; sum_diesel += d; sum_net += nb; sum_comm += cm
 
-            b2_1, b2_2 = st.columns(2, gap="small")
-            with b2_1:
-                st.download_button(
-                    label="Download Excel (.xlsx)",
-                    data=ps_only_xlsx,
-                    file_name=f"{ps_name}.xlsx",
-                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    use_container_width=True
-                )
-            with b2_2:
-                if st.button("Generate PDF", key="btn_pdf_ps_only", use_container_width=True):
-                    with st.spinner("Generating..."):
-                        try:
-                            st.session_state["pdf_ps_only"] = convert_excel_bytes_to_pdf(ps_only_xlsx, ps_name)
-                            st.toast("Pay Slip PDF ဖိုင် အသင့်ဖြစ်ပါပြီ!")
-                        except Exception as e:
-                            st.error(f"PDF Error: {e}")
+                dt_val = r.get("Date")
+                dt_str = dt_val.strftime("%d-%m-%Y") if hasattr(dt_val, "strftime") else str(dt_val or "")
 
-            if "pdf_ps_only" in st.session_state:
-                st.markdown('<div class="ready-pdf-badge">✓ Ready: Download PDF</div>', unsafe_allow_html=True)
-                st.download_button(
-                    label="Save Pay Slip PDF",
-                    data=st.session_state["pdf_ps_only"],
-                    file_name=f"{ps_name}.pdf",
-                    mime="application/pdf",
-                    key="dl_pdf_ps_only",
-                    use_container_width=True
-                )
+                trips_rows_html += f"""
+                <tr>
+                    <td style="text-align:center; border:1px solid #CBD5E1; padding:4px;">{trip_count if is_trip else ''}</td>
+                    <td style="text-align:center; border:1px solid #CBD5E1; padding:4px; white-space:nowrap;">{dt_str}</td>
+                    <td style="border:1px solid #CBD5E1; padding:4px;">{safe_str(r.get('Route (Warehouse)'))}</td>
+                    <td style="text-align:right; border:1px solid #CBD5E1; padding:4px;">{fmt_num(b)}</td>
+                    <td style="text-align:right; border:1px solid #CBD5E1; padding:4px;">{fmt_num(f)}</td>
+                    <td style="text-align:right; border:1px solid #CBD5E1; padding:4px;">{fmt_num(tr)}</td>
+                    <td style="text-align:right; border:1px solid #CBD5E1; padding:4px;">{fmt_num(e)}</td>
+                    <td style="text-align:right; border:1px solid #CBD5E1; padding:4px;">{fmt_num(en)}</td>
+                    <td style="text-align:right; border:1px solid #CBD5E1; padding:4px;">{fmt_num(no)}</td>
+                    <td style="text-align:right; border:1px solid #CBD5E1; padding:4px;">{fmt_num(do)}</td>
+                    <td style="text-align:right; border:1px solid #CBD5E1; padding:4px; font-weight:600;">{fmt_num(g)}</td>
+                    <td style="text-align:right; border:1px solid #CBD5E1; padding:4px;">{fmt_num(d)}</td>
+                    <td style="text-align:right; border:1px solid #CBD5E1; padding:4px; font-weight:600;">{fmt_num(nb)}</td>
+                    <td style="text-align:right; border:1px solid #CBD5E1; padding:4px;">{fmt_num(cm)}</td>
+                    <td style="border:1px solid #CBD5E1; padding:4px;">{safe_str(r.get('Remark'))}</td>
+                </tr>
+                """
 
-    # ---------------- CARD 03 ----------------
-    with c3:
-        with st.container(border=True):
-            st.markdown(f"""
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-                <span style="font-size:1.05rem; font-weight:800; color:#0F172A;">Combined Full Report</span>
-                <span style="background:#F8FAFC; color:#475569; border:1px solid #CBD5E1; font-size:0.76rem; font-weight:700; padding:2px 8px; border-radius:6px;">03</span>
-            </div>
-            <div style="font-size:0.85rem; color:#475569; line-height:1.55; min-height:84px; margin-bottom:10px;">
-                <b>{selected_vehicle}</b> အတွက် စာမျက်နှာ (၁) တွင် ခရီးစဉ်နှင့် ပြင်ဆင်စရိတ် စာရင်းချုပ် + စာမျက်နှာ (၂) တွင် ယာဉ်မောင်း Pay Slip <b>၂ မျိုးတွဲဖိုင်</b>။
-            </div>
-            <div style="min-height:46px;"></div>
-            <hr style="border:none; border-top:1px solid #F1F5F9; margin:10px 0 12px 0;"/>
-            """, unsafe_allow_html=True)
+        maint_rows_html = ""
+        sum_maint = 0.0
+        if len(valid_maint) == 0:
+            maint_rows_html = '<tr><td colspan="5" style="text-align:center; padding:10px; color:#64748B; font-style:italic;">No maintenance expenses recorded.</td></tr>'
+        else:
+            for idx, r in valid_maint.iterrows():
+                amt = float(r.get("Amount", 0) or 0)
+                sum_maint += amt
+                dt_val = r.get("Date")
+                dt_str = dt_val.strftime("%d-%m-%Y") if hasattr(dt_val, "strftime") else str(dt_val or "")
+                maint_rows_html += f"""
+                <tr>
+                    <td style="text-align:center; border:1px solid #CBD5E1; padding:4px;">{idx+1}</td>
+                    <td style="text-align:center; border:1px solid #CBD5E1; padding:4px;">{dt_str}</td>
+                    <td style="border:1px solid #CBD5E1; padding:4px;">{safe_str(r.get('Description'))} ({safe_str(r.get('Category'))})</td>
+                    <td style="text-align:center; border:1px solid #CBD5E1; padding:4px;">{safe_str(r.get('Voucher No.'))}</td>
+                    <td style="text-align:right; border:1px solid #CBD5E1; padding:4px;">{amt:,.0f}</td>
+                </tr>
+                """
 
-            comb_xlsx = build_fleet_workbook_from_db(
-                month_year, target_veh=selected_vehicle, include_trip_sheets=True, include_payslips=True
-            )
-            comb_name = f"{selected_vehicle}_{m_clean}_Full_Report_And_PaySlip"
+        basic_sal_val = float(sal_s["Basic Salary"])
+        ded_val = float(sal_s["Deductions"])
+        total_driver_pay = sum_comm + basic_sal_val - ded_val
+        owner_net = sum_net - total_driver_pay - sum_maint
 
-            b3_1, b3_2 = st.columns(2, gap="small")
-            with b3_1:
-                st.download_button(
-                    label="Download Excel (.xlsx)",
-                    data=comb_xlsx,
-                    file_name=f"{comb_name}.xlsx",
-                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    use_container_width=True
-                )
-            with b3_2:
-                if st.button("Generate PDF", key="btn_pdf_comb", use_container_width=True):
-                    with st.spinner("Generating..."):
-                        try:
-                            st.session_state["pdf_comb"] = convert_excel_bytes_to_pdf(comb_xlsx, comb_name)
-                            st.toast("Combined PDF ဖိုင် အသင့်ဖြစ်ပါပြီ!")
-                        except Exception as e:
-                            st.error(f"PDF Error: {e}")
-
-            if "pdf_comb" in st.session_state:
-                st.markdown('<div class="ready-pdf-badge">✓ Ready: Download PDF</div>', unsafe_allow_html=True)
-                st.download_button(
-                    label="Save Combined PDF",
-                    data=st.session_state["pdf_comb"],
-                    file_name=f"{comb_name}.pdf",
-                    mime="application/pdf",
-                    key="dl_pdf_comb",
-                    use_container_width=True
-                )
-
-    # ---------------- BOTTOM BANNER: ALL-FLEET MASTER REPORT ----------------
-    if is_admin:
-        st.markdown("<div style='height:14px;'></div>", unsafe_allow_html=True)
-        with st.container(border=True):
-            mc_txt, mc_b1, mc_b2 = st.columns([2.1, 1, 1], vertical_alignment="center")
-            with mc_txt:
-                st.markdown(f"""
-                <div style="padding:4px 0;">
-                    <div style="font-size:1.05rem; font-weight:800; color:#0F172A; margin-bottom:4px;">
-                        All-Fleet Consolidated Master Report ({month_year})
+        preview_html = f"""
+        <div style="background:#F1F5F9; padding:14px; border-radius:10px; border:1px solid #CBD5E1; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
+            <div style="background:#FFFFFF; padding:22px; border-radius:6px; box-shadow:0 4px 12px rgba(0,0,0,0.06); color:#0F172A;">
+                <div style="border-bottom:2px solid #0F172A; padding-bottom:10px; margin-bottom:14px; display:flex; justify-content:space-between; align-items:flex-end;">
+                    <div>
+                        <h2 style="margin:0; font-size:14.5px; letter-spacing:0.01em;">VEHICLE TRIP & EXPENSE LOG — {month_year.upper()} ({selected_vehicle})</h2>
+                        <div style="font-size:10.5px; color:#475569; margin-top:4px;">
+                            Vehicle: <b>{selected_vehicle}</b> &nbsp;|&nbsp; Owner: <b>{sal_s['Owner Name']}</b> &nbsp;|&nbsp; Driver: <b>{sal_s['Driver Name']}</b>
+                        </div>
                     </div>
-                    <div style="font-size:0.84rem; color:#475569; line-height:1.45;">
-                        ယာဉ်အားလုံး၏ စုစည်းချုပ်ဇယား (<b>Fleet_Summary + Bar Chart</b>)၊ ယာဉ်တစ်စီးချင်းစီ၏ ခရီးစဉ်စာရင်းများနှင့် ယာဉ်မောင်းအားလုံး၏ Pay Slips များ စုစည်းပါဝင်သော Master Workbook ဖိုင်။
+                    <div style="font-size:10px; background:#E2E8F0; color:#0F172A; padding:3px 9px; border-radius:4px; font-weight:700;">
+                        {trip_count} Trips (Entry Data)
                     </div>
                 </div>
-                """, unsafe_allow_html=True)
+        """
 
-            fleet_xlsx = build_fleet_workbook_from_db(
-                month_year, target_veh=None, include_trip_sheets=True, include_payslips=True
-            )
-            fleet_name = f"All_Fleet_Master_Report_{m_clean}"
+        if show_trips:
+            preview_html += f"""
+                <div style="overflow-x:auto; margin-bottom:16px;">
+                    <table style="width:100%; border-collapse:collapse; font-size:8.5px;">
+                        <thead>
+                            <tr style="background:#334155; color:#FFFFFF;">
+                                <th style="border:1px solid #334155; padding:5px;">SR</th>
+                                <th style="border:1px solid #334155; padding:5px;">Date</th>
+                                <th style="border:1px solid #334155; padding:5px;">Route</th>
+                                <th style="border:1px solid #334155; padding:5px;">Base</th>
+                                <th style="border:1px solid #334155; padding:5px;">Fuel</th>
+                                <th style="border:1px solid #334155; padding:5px;">Total Rate</th>
+                                <th style="border:1px solid #334155; padding:5px;">Empty</th>
+                                <th style="border:1px solid #334155; padding:5px;">E.Night</th>
+                                <th style="border:1px solid #334155; padding:5px;">N.Over</th>
+                                <th style="border:1px solid #334155; padding:5px;">D.Over</th>
+                                <th style="border:1px solid #334155; padding:5px;">Gross</th>
+                                <th style="border:1px solid #334155; padding:5px;">Diesel</th>
+                                <th style="border:1px solid #334155; padding:5px;">Net Bal</th>
+                                <th style="border:1px solid #334155; padding:5px;">Comm.</th>
+                                <th style="border:1px solid #334155; padding:5px;">Remark</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {trips_rows_html}
+                            <tr style="background:#E2E8F0; font-weight:700;">
+                                <td style="text-align:center; border:1px solid #64748B; padding:5px;">{trip_count}</td>
+                                <td colspan="2" style="border:1px solid #64748B; padding:5px;">TOTAL TRIPS</td>
+                                <td style="text-align:right; border:1px solid #64748B; padding:5px;">{sum_base:,.0f}</td>
+                                <td style="text-align:right; border:1px solid #64748B; padding:5px;">{sum_fuel:,.0f}</td>
+                                <td style="text-align:right; border:1px solid #64748B; padding:5px;">{sum_rate:,.0f}</td>
+                                <td style="text-align:right; border:1px solid #64748B; padding:5px;">{sum_empty:,.0f}</td>
+                                <td style="text-align:right; border:1px solid #64748B; padding:5px;">{sum_enight:,.0f}</td>
+                                <td style="text-align:right; border:1px solid #64748B; padding:5px;">{sum_nover:,.0f}</td>
+                                <td style="text-align:right; border:1px solid #64748B; padding:5px;">{sum_dover:,.0f}</td>
+                                <td style="text-align:right; border:1px solid #64748B; padding:5px;">{sum_gross:,.0f}</td>
+                                <td style="text-align:right; border:1px solid #64748B; padding:5px;">{sum_diesel:,.0f}</td>
+                                <td style="text-align:right; border:1px solid #64748B; padding:5px;">{sum_net:,.0f}</td>
+                                <td style="text-align:right; border:1px solid #64748B; padding:5px;">{sum_comm:,.0f}</td>
+                                <td style="border:1px solid #64748B; padding:5px;"></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            """
 
-            with mc_b1:
-                st.download_button(
-                    label="Download Master Excel (.xlsx)",
-                    data=fleet_xlsx,
-                    file_name=f"{fleet_name}.xlsx",
-                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    use_container_width=True
-                )
-            with mc_b2:
-                if st.button("Generate Master PDF", key="btn_pdf_all_fleet", use_container_width=True):
-                    with st.spinner("Generating Master PDF..."):
-                        try:
-                            st.session_state["pdf_all_fleet"] = convert_excel_bytes_to_pdf(fleet_xlsx, fleet_name)
-                            st.toast("All-Fleet Master PDF ဖိုင် အသင့်ဖြစ်ပါပြီ!")
-                        except Exception as e:
-                            st.error(f"PDF Error: {e}")
+        if show_maint:
+            preview_html += f"""
+                <h4 style="font-size:10.5px; margin:12px 0 6px 0; text-transform:uppercase; color:#1E293B;">Maintenance & Other Expenses</h4>
+                <table style="width:100%; border-collapse:collapse; font-size:9px; margin-bottom:16px;">
+                    <thead>
+                        <tr style="background:#334155; color:#FFFFFF;">
+                            <th style="width:36px; border:1px solid #334155; padding:4px;">No.</th>
+                            <th style="width:76px; border:1px solid #334155; padding:4px;">Date</th>
+                            <th style="border:1px solid #334155; padding:4px;">Description / Category</th>
+                            <th style="width:70px; border:1px solid #334155; padding:4px;">Voucher</th>
+                            <th style="width:90px; text-align:right; border:1px solid #334155; padding:4px;">Amount</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {maint_rows_html}
+                        <tr style="background:#E2E8F0; font-weight:700;">
+                            <td colspan="4" style="text-align:right; border:1px solid #64748B; padding:5px;">TOTAL MAINTENANCE & OTHER EXPENSES</td>
+                            <td style="text-align:right; border:1px solid #64748B; padding:5px;">{sum_maint:,.0f}</td>
+                        </tr>
+                    </tbody>
+                </table>
+            """
 
-                if "pdf_all_fleet" in st.session_state:
-                    st.markdown('<div class="ready-pdf-badge">✓ Ready: Master PDF</div>', unsafe_allow_html=True)
-                    st.download_button(
-                        label="Save Master PDF",
-                        data=st.session_state["pdf_all_fleet"],
-                        file_name=f"{fleet_name}.pdf",
-                        mime="application/pdf",
-                        key="dl_pdf_all_fleet",
-                        use_container_width=True
-                    )
-        st.markdown("<div style='height:32px;'></div>", unsafe_allow_html=True)
+        if show_summary:
+            preview_html += f"""
+                <h4 style="font-size:10.5px; margin:12px 0 6px 0; text-transform:uppercase; color:#1E293B;">Monthly Financial Summary</h4>
+                <table style="width:58%; border-collapse:collapse; font-size:9.5px; margin-bottom:14px;">
+                    <tr><td style="padding:3px 6px; border:1px solid #E2E8F0;">1. Total Gross Trip Income</td><td style="padding:3px 6px; text-align:right; border:1px solid #E2E8F0; font-weight:600;">{sum_gross:,.0f}</td></tr>
+                    <tr><td style="padding:3px 6px; border:1px solid #E2E8F0;">2. (-) Total Diesel Cost</td><td style="padding:3px 6px; text-align:right; border:1px solid #E2E8F0;">{sum_diesel:,.0f}</td></tr>
+                    <tr style="background:#F8FAFC; font-weight:600;"><td style="padding:3px 6px; border:1px solid #CBD5E1;">3. Net Operating Balance</td><td style="padding:3px 6px; text-align:right; border:1px solid #CBD5E1;">{sum_net:,.0f}</td></tr>
+                    <tr><td style="padding:3px 6px; border:1px solid #E2E8F0;">4. (-) Driver Trip Commission</td><td style="padding:3px 6px; text-align:right; border:1px solid #E2E8F0;">{sum_comm:,.0f}</td></tr>
+                    <tr><td style="padding:3px 6px; border:1px solid #E2E8F0;">5. (-) Driver Basic Salary</td><td style="padding:3px 6px; text-align:right; border:1px solid #E2E8F0;">{basic_sal_val:,.0f}</td></tr>
+                    <tr><td style="padding:3px 6px; border:1px solid #E2E8F0;">6. (-) Driver Deductions / Fines</td><td style="padding:3px 6px; text-align:right; border:1px solid #E2E8F0;">{ded_val:,.0f}</td></tr>
+                    <tr style="background:#F8FAFC; font-weight:600;"><td style="padding:3px 6px; border:1px solid #CBD5E1;">7. Total Driver Net Pay</td><td style="padding:3px 6px; text-align:right; border:1px solid #CBD5E1;">{total_driver_pay:,.0f}</td></tr>
+                    <tr><td style="padding:3px 6px; border:1px solid #E2E8F0;">8. (-) Maintenance & Other Expenses</td><td style="padding:3px 6px; text-align:right; border:1px solid #E2E8F0;">{sum_maint:,.0f}</td></tr>
+                    <tr style="background:#DCFCE7; font-weight:700; font-size:10.5px;">
+                        <td style="padding:5px 6px; border:1.5px solid #059669; color:#065F46;">9. OWNER NET BALANCE</td>
+                        <td style="padding:5px 6px; text-align:right; border:1.5px solid #059669; color:#065F46;">{owner_net:,.0f}</td>
+                    </tr>
+                </table>
+            """
+
+        if show_sig:
+            preview_html += f"""
+                <div style="margin-top:30px; display:flex; justify-content:flex-end;">
+                    <div style="width:210px; text-align:center; border-top:1px solid #475569; padding-top:5px; font-size:9.5px; color:#0F172A;">
+                        <b>Received By</b><br/>({sal_s['Driver Name']})
+                    </div>
+                </div>
+            """
+
+        preview_html += "</div></div>"
+        components.html(preview_html, height=620, scrolling=True)
