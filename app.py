@@ -46,7 +46,7 @@ LOGO_PATH = get_logo_path()
 LOGO_DATA_URI = get_logo_base64(LOGO_PATH)
 
 # ---------------------------------------------------------
-# Page Configuration & Enterprise SaaS Styling (Force Light Mode)
+# Page Configuration & Session State Initialization
 # ---------------------------------------------------------
 st.set_page_config(
     page_title="Genius Truck Portal — Cloud Enterprise Fleet System",
@@ -55,463 +55,484 @@ st.set_page_config(
     initial_sidebar_state="expanded"
 )
 
-st.markdown("""
+if "sidebar_mini" not in st.session_state:
+    st.session_state["sidebar_mini"] = False
+if "nav_page" not in st.session_state:
+    st.session_state["nav_page"] = "Daily Operations"
+if "sel_month" not in st.session_state:
+    st.session_state["sel_month"] = "Dec"
+if "sel_year" not in st.session_state:
+    st.session_state["sel_year"] = 2026
+if "selected_vehicle" not in st.session_state:
+    st.session_state["selected_vehicle"] = "6D-6342"
+
+is_mini = st.session_state["sidebar_mini"]
+sidebar_width = "68px" if is_mini else "268px"
+
+st.markdown(f"""
 <style>
     /* Force exact colors on screen & in browser Print-to-PDF */
-    * {
+    * {{
         -webkit-print-color-adjust: exact !important;
         print-color-adjust: exact !important;
-    }
+    }}
 
     /* Force Light Mode for Main Area regardless of OS/Browser Dark Mode */
     .stApp,
     [data-testid="stAppViewContainer"],
-    [data-testid="stHeader"] {
+    [data-testid="stHeader"] {{
         background-color: #F8FAFC !important;
         color: #0F172A !important;
-    }
+    }}
 
-    /* Always keep Sidebar Collapse / Expand button clearly visible */
-    [data-testid="collapsedControl"] {
-        display: flex !important;
-        visibility: visible !important;
-        opacity: 1 !important;
-        background-color: #FFFFFF !important;
-        border: 1px solid #CBD5E1 !important;
-        border-radius: 8px !important;
-        color: #0F172A !important;
-        box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08) !important;
-        top: 12px !important;
-        left: 12px !important;
-        z-index: 999999 !important;
-    }
-    [data-testid="collapsedControl"]:hover {
-        background-color: #EFF6FF !important;
-        border-color: #2563EB !important;
-        color: #2563EB !important;
-    }
-    [data-testid="collapsedControl"] svg {
-        fill: #0F172A !important;
-        color: #0F172A !important;
-    }
-    [data-testid="stSidebarCollapseButton"] button {
-        color: #F8FAFC !important;
-        visibility: visible !important;
-        opacity: 1 !important;
-    }
-    [data-testid="stSidebarCollapseButton"] button svg {
-        fill: #F8FAFC !important;
-        color: #F8FAFC !important;
-    }
+    /* Hide default Streamlit collapse button so our Mini Rail toggle works cleanly */
+    [data-testid="stSidebarCollapseButton"],
+    [data-testid="collapsedControl"] {{
+        display: none !important;
+    }}
 
     /* Main Area Readable Labels & Text */
     [data-testid="stAppViewContainer"] label,
     [data-testid="stAppViewContainer"] p,
     [data-testid="stAppViewContainer"] span,
-    [data-testid="stWidgetLabel"] p {
+    [data-testid="stWidgetLabel"] p {{
         color: #0F172A !important;
-    }
+    }}
 
     /* Main Area Inputs, Textareas & Dropdowns */
     [data-testid="stAppViewContainer"] input,
     [data-testid="stAppViewContainer"] textarea,
-    [data-testid="stAppViewContainer"] div[data-baseweb="select"] > div {
+    [data-testid="stAppViewContainer"] div[data-baseweb="select"] > div {{
         background-color: #FFFFFF !important;
         color: #0F172A !important;
         border: 1px solid #CBD5E1 !important;
         border-radius: 8px !important;
-    }
-    [data-testid="stAppViewContainer"] div[data-baseweb="select"] span {
+    }}
+    [data-testid="stAppViewContainer"] div[data-baseweb="select"] span {{
         color: #0F172A !important;
-    }
+    }}
 
     /* Expander Header & Body (Always Light & Crisp) */
-    [data-testid="stExpander"] {
+    [data-testid="stExpander"] {{
         background-color: #FFFFFF !important;
         border: 1px solid #E2E8F0 !important;
         border-radius: 10px !important;
         margin-bottom: 14px !important;
         box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03) !important;
-    }
+    }}
     [data-testid="stExpander"] summary,
-    [data-testid="stExpander"] summary p {
+    [data-testid="stExpander"] summary p {{
         background-color: #F1F5F9 !important;
         color: #0F172A !important;
         font-weight: 600 !important;
         border-radius: 9px !important;
-    }
+    }}
 
     /* === FORCE BUTTON COLORS ON SCREEN & IN PDF PRINT === */
     /* 1. Download Excel Buttons -> Emerald Green (#059669) */
-    [data-testid="stAppViewContainer"] [data-testid="stDownloadButton"] > button {
+    [data-testid="stAppViewContainer"] [data-testid="stDownloadButton"] > button {{
         background-color: #059669 !important;
         color: #FFFFFF !important;
         border: 1px solid #047857 !important;
         border-radius: 8px !important;
         font-weight: 600 !important;
         transition: all 0.15s ease;
-    }
-    [data-testid="stAppViewContainer"] [data-testid="stDownloadButton"] > button:hover {
+    }}
+    [data-testid="stAppViewContainer"] [data-testid="stDownloadButton"] > button:hover {{
         background-color: #047857 !important;
-    }
+    }}
     [data-testid="stAppViewContainer"] [data-testid="stDownloadButton"] > button p,
     [data-testid="stAppViewContainer"] [data-testid="stDownloadButton"] > button span,
-    [data-testid="stAppViewContainer"] [data-testid="stDownloadButton"] > button div {
+    [data-testid="stAppViewContainer"] [data-testid="stDownloadButton"] > button div {{
         color: #FFFFFF !important;
         font-weight: 600 !important;
-    }
+    }}
 
     /* 2. Generate PDF & Standard Action Buttons -> Royal Blue (#2563EB) */
-    [data-testid="stAppViewContainer"] [data-testid="stButton"] > button {
+    [data-testid="stAppViewContainer"] [data-testid="stButton"] > button {{
         background-color: #2563EB !important;
         color: #FFFFFF !important;
         border: 1px solid #1D4ED8 !important;
         border-radius: 8px !important;
         font-weight: 600 !important;
         transition: all 0.15s ease;
-    }
-    [data-testid="stAppViewContainer"] [data-testid="stButton"] > button:hover {
+    }}
+    [data-testid="stAppViewContainer"] [data-testid="stButton"] > button:hover {{
         background-color: #1D4ED8 !important;
-    }
+    }}
     [data-testid="stAppViewContainer"] [data-testid="stButton"] > button p,
     [data-testid="stAppViewContainer"] [data-testid="stButton"] > button span,
-    [data-testid="stAppViewContainer"] [data-testid="stButton"] > button div {
+    [data-testid="stAppViewContainer"] [data-testid="stButton"] > button div {{
         color: #FFFFFF !important;
         font-weight: 600 !important;
-    }
+    }}
 
     /* 3. Form Submit Buttons (Add Trip, etc.) -> Royal Blue (#2563EB) */
-    [data-testid="stAppViewContainer"] [data-testid="stFormSubmitButton"] > button {
+    [data-testid="stAppViewContainer"] [data-testid="stFormSubmitButton"] > button {{
         background-color: #2563EB !important;
         color: #FFFFFF !important;
         border: 1px solid #1D4ED8 !important;
         border-radius: 8px !important;
         font-weight: 600 !important;
         transition: all 0.15s ease;
-    }
-    [data-testid="stAppViewContainer"] [data-testid="stFormSubmitButton"] > button:hover {
+    }}
+    [data-testid="stAppViewContainer"] [data-testid="stFormSubmitButton"] > button:hover {{
         background-color: #1D4ED8 !important;
-    }
+    }}
     [data-testid="stAppViewContainer"] [data-testid="stFormSubmitButton"] > button p,
-    [data-testid="stAppViewContainer"] [data-testid="stFormSubmitButton"] > button span {
+    [data-testid="stAppViewContainer"] [data-testid="stFormSubmitButton"] > button span {{
         color: #FFFFFF !important;
         font-weight: 600 !important;
-    }
+    }}
 
     /* Semantic Button Overrides via Marker Divs */
     div.btn-amber-marker ~ div[data-testid="stFormSubmitButton"] > button,
-    div.element-container:has(.btn-amber-marker) + div.element-container div[data-testid="stFormSubmitButton"] > button {
+    div.element-container:has(.btn-amber-marker) + div.element-container div[data-testid="stFormSubmitButton"] > button {{
         background-color: #D97706 !important;
         color: #FFFFFF !important;
         border: 1px solid #B45309 !important;
-    }
-    div.element-container:has(.btn-amber-marker) + div.element-container div[data-testid="stFormSubmitButton"] > button:hover {
+    }}
+    div.element-container:has(.btn-amber-marker) + div.element-container div[data-testid="stFormSubmitButton"] > button:hover {{
         background-color: #B45309 !important;
-    }
-    div.element-container:has(.btn-amber-marker) + div.element-container div[data-testid="stFormSubmitButton"] > button p {
+    }}
+    div.element-container:has(.btn-amber-marker) + div.element-container div[data-testid="stFormSubmitButton"] > button p {{
         color: #FFFFFF !important;
-    }
+    }}
 
-    div.element-container:has(.btn-emerald-marker) + div.element-container div[data-testid="stFormSubmitButton"] > button {
+    div.element-container:has(.btn-emerald-marker) + div.element-container div[data-testid="stFormSubmitButton"] > button {{
         background-color: #059669 !important;
         color: #FFFFFF !important;
         border: 1px solid #047857 !important;
-    }
-    div.element-container:has(.btn-emerald-marker) + div.element-container div[data-testid="stFormSubmitButton"] > button:hover {
+    }}
+    div.element-container:has(.btn-emerald-marker) + div.element-container div[data-testid="stFormSubmitButton"] > button:hover {{
         background-color: #047857 !important;
-    }
-    div.element-container:has(.btn-emerald-marker) + div.element-container div[data-testid="stFormSubmitButton"] > button p {
+    }}
+    div.element-container:has(.btn-emerald-marker) + div.element-container div[data-testid="stFormSubmitButton"] > button p {{
         color: #FFFFFF !important;
-    }
+    }}
 
-    div.element-container:has(.btn-danger-marker) + div.element-container div[data-testid="stFormSubmitButton"] > button {
+    div.element-container:has(.btn-danger-marker) + div.element-container div[data-testid="stFormSubmitButton"] > button {{
         background-color: #FEF2F2 !important;
         color: #DC2626 !important;
         border: 1px solid #DC2626 !important;
-    }
-    div.element-container:has(.btn-danger-marker) + div.element-container div[data-testid="stFormSubmitButton"] > button:hover {
+    }}
+    div.element-container:has(.btn-danger-marker) + div.element-container div[data-testid="stFormSubmitButton"] > button:hover {{
         background-color: #FEE2E2 !important;
         border-color: #B91C1C !important;
-    }
-    div.element-container:has(.btn-danger-marker) + div.element-container div[data-testid="stFormSubmitButton"] > button p {
+    }}
+    div.element-container:has(.btn-danger-marker) + div.element-container div[data-testid="stFormSubmitButton"] > button p {{
         color: #DC2626 !important;
         font-weight: 600 !important;
-    }
+    }}
 
-    div.element-container:has(.btn-royal-marker) + div.element-container div[data-testid="stFormSubmitButton"] > button {
+    div.element-container:has(.btn-royal-marker) + div.element-container div[data-testid="stFormSubmitButton"] > button {{
         background-color: #2563EB !important;
         color: #FFFFFF !important;
         border: 1px solid #1D4ED8 !important;
-    }
-    div.element-container:has(.btn-royal-marker) + div.element-container div[data-testid="stFormSubmitButton"] > button:hover {
+    }}
+    div.element-container:has(.btn-royal-marker) + div.element-container div[data-testid="stFormSubmitButton"] > button:hover {{
         background-color: #1D4ED8 !important;
-    }
+    }}
 
     /* Modern Clean Tabs Styling */
-    button[data-baseweb="tab"] {
+    button[data-baseweb="tab"] {{
         font-weight: 600 !important;
         font-size: 0.94rem !important;
         color: #64748B !important;
         padding: 10px 18px !important;
-    }
-    button[data-baseweb="tab"][aria-selected="true"] {
+    }}
+    button[data-baseweb="tab"][aria-selected="true"] {{
         color: #2563EB !important;
         border-bottom: 2px solid #2563EB !important;
-    }
+    }}
 
-    /* Sidebar Dark Navy Theme (Modern SaaS) */
-    section[data-testid="stSidebar"] {
-        background-color: #0F172A !important;
-        color: #F8FAFC !important;
-        border-right: 1px solid #1E293B;
-    }
+    /* =====================================================================
+       OPTION 2: CLEAN MINIMAL LIGHT CARD + MINI ICON RAIL SIDEBAR
+       ===================================================================== */
+    section[data-testid="stSidebar"] {{
+        background-color: #F8FAFC !important;
+        color: #0F172A !important;
+        border-right: 1px solid #E2E8F0 !important;
+        min-width: {sidebar_width} !important;
+        max-width: {sidebar_width} !important;
+        width: {sidebar_width} !important;
+        transition: width 0.25s ease, min-width 0.25s ease, max-width 0.25s ease !important;
+    }}
+    section[data-testid="stSidebar"] > div:first-child {{
+        padding: {"14px 8px" if is_mini else "18px 16px"} !important;
+        background-color: #F8FAFC !important;
+    }}
     section[data-testid="stSidebar"] .stMarkdown,
     section[data-testid="stSidebar"] label,
-    section[data-testid="stSidebar"] p {
-        color: #CBD5E1 !important;
-    }
-    section[data-testid="stSidebar"] h1,
-    section[data-testid="stSidebar"] h2,
-    section[data-testid="stSidebar"] h3 {
-        color: #F8FAFC !important;
-    }
-    section[data-testid="stSidebar"] hr {
-        border-color: #1E293B !important;
-        margin: 14px 0 !important;
-    }
+    section[data-testid="stSidebar"] p {{
+        color: #334155 !important;
+    }}
+    section[data-testid="stSidebar"] hr {{
+        border-color: #E2E8F0 !important;
+        margin: 12px 0 !important;
+    }}
 
-    /* Sidebar Navigation Radio -> Hide Radio Circle & Full Active Pill */
-    section[data-testid="stSidebar"] div[role="radiogroup"] {
-        gap: 6px;
-        display: flex;
-        flex-direction: column;
-    }
-    section[data-testid="stSidebar"] div[role="radiogroup"] > label {
+    /* Sidebar Navigation & Utility Buttons */
+    section[data-testid="stSidebar"] .stButton > button {{
         background-color: transparent !important;
-        padding: 10px 14px !important;
-        border-radius: 9px !important;
+        color: #334155 !important;
         border: 1px solid transparent !important;
+        border-radius: 9px !important;
+        font-weight: 500 !important;
+        padding: {"8px 0px" if is_mini else "8px 12px"} !important;
+        justify-content: {"center" if is_mini else "flex-start"} !important;
+        box-shadow: none !important;
         transition: all 0.15s ease !important;
-        margin-bottom: 2px !important;
-        cursor: pointer !important;
-        display: flex !important;
-        align-items: center !important;
-    }
-    section[data-testid="stSidebar"] div[role="radiogroup"] > label:hover {
-        background-color: #1E293B !important;
-    }
-    section[data-testid="stSidebar"] div[role="radiogroup"] > label[data-checked="true"],
-    section[data-testid="stSidebar"] div[role="radiogroup"] > label:has(input:checked) {
-        background-color: #2563EB !important;
-        border-color: #3B82F6 !important;
-        box-shadow: 0 4px 12px rgba(37, 99, 235, 0.30) !important;
-    }
-    section[data-testid="stSidebar"] div[role="radiogroup"] > label p {
-        font-size: 0.92rem !important;
-        font-weight: 500 !important;
-        color: #CBD5E1 !important;
-        margin: 0 !important;
-    }
-    section[data-testid="stSidebar"] div[role="radiogroup"] > label[data-checked="true"] p,
-    section[data-testid="stSidebar"] div[role="radiogroup"] > label:has(input:checked) p {
-        color: #FFFFFF !important;
+        min-height: 38px !important;
+    }}
+    section[data-testid="stSidebar"] .stButton > button:hover {{
+        background-color: #EFF6FF !important;
+        color: #1D4ED8 !important;
+    }}
+    section[data-testid="stSidebar"] .stButton > button p,
+    section[data-testid="stSidebar"] .stButton > button span {{
+        color: inherit !important;
+        font-size: 0.88rem !important;
+    }}
+
+    /* Active Navigation Pill (Soft Blue) */
+    section[data-testid="stSidebar"] div.element-container:has(.nav-active-marker) + div.element-container div[data-testid="stButton"] > button {{
+        background-color: #EFF6FF !important;
+        color: #1D4ED8 !important;
+        border: 1px solid #BFDBFE !important;
         font-weight: 600 !important;
-    }
-    section[data-testid="stSidebar"] div[role="radiogroup"] > label > div:first-child,
-    section[data-testid="stSidebar"] div[role="radiogroup"] input[type="radio"] {
-        display: none !important;
-        width: 0 !important;
-        height: 0 !important;
-        opacity: 0 !important;
-        position: absolute !important;
-    }
+    }}
+    section[data-testid="stSidebar"] div.element-container:has(.nav-active-marker) + div.element-container div[data-testid="stButton"] > button p,
+    section[data-testid="stSidebar"] div.element-container:has(.nav-active-marker) + div.element-container div[data-testid="stButton"] > button span {{
+        color: #1D4ED8 !important;
+        font-weight: 600 !important;
+    }}
 
-    /* Uniform Dark Slate Dropdowns & Arrows in Sidebar */
-    section[data-testid="stSidebar"] input {
-        color: #F8FAFC !important;
-        background-color: #1E293B !important;
-        border: 1px solid #334155 !important;
+    /* Outline Utility Buttons (Backup & Logout) */
+    section[data-testid="stSidebar"] div.element-container:has(.util-backup-marker) + div.element-container div[data-testid="stButton"] > button,
+    section[data-testid="stSidebar"] .stDownloadButton > button {{
+        background-color: #FFFFFF !important;
+        color: #334155 !important;
+        border: 1px solid #CBD5E1 !important;
+        border-radius: 9px !important;
+        font-weight: 600 !important;
+    }}
+    section[data-testid="stSidebar"] div.element-container:has(.util-backup-marker) + div.element-container div[data-testid="stButton"] > button:hover,
+    section[data-testid="stSidebar"] .stDownloadButton > button:hover {{
+        background-color: #F1F5F9 !important;
+        border-color: #94A3B8 !important;
+    }}
+    section[data-testid="stSidebar"] div.element-container:has(.util-logout-marker) + div.element-container div[data-testid="stButton"] > button {{
+        background-color: #FFFFFF !important;
+        color: #DC2626 !important;
+        border: 1px solid #FECACA !important;
+        border-radius: 9px !important;
+        font-weight: 600 !important;
+    }}
+    section[data-testid="stSidebar"] div.element-container:has(.util-logout-marker) + div.element-container div[data-testid="stButton"] > button:hover {{
+        background-color: #FEF2F2 !important;
+        border-color: #EF4444 !important;
+    }}
+
+    /* Collapse / Expand Toggle Button */
+    section[data-testid="stSidebar"] div.element-container:has(.sb-toggle-marker) + div.element-container div[data-testid="stButton"] > button {{
+        background-color: #FFFFFF !important;
+        color: #475569 !important;
+        border: 1px solid #CBD5E1 !important;
         border-radius: 8px !important;
-        font-weight: 500 !important;
-    }
-    section[data-testid="stSidebar"] div[data-baseweb="select"] > div {
-        background-color: #1E293B !important;
-        color: #F8FAFC !important;
-        border: 1px solid #334155 !important;
+        padding: 4px 6px !important;
+        min-height: 32px !important;
+        justify-content: center !important;
+    }}
+    section[data-testid="stSidebar"] div.element-container:has(.sb-toggle-marker) + div.element-container div[data-testid="stButton"] > button:hover {{
+        background-color: #EFF6FF !important;
+        border-color: #2563EB !important;
+        color: #2563EB !important;
+    }}
+
+    /* Light Dropdowns inside Sidebar */
+    section[data-testid="stSidebar"] div[data-baseweb="select"] > div {{
+        background-color: #FFFFFF !important;
+        color: #0F172A !important;
+        border: 1px solid #CBD5E1 !important;
         border-radius: 8px !important;
-    }
-    section[data-testid="stSidebar"] div[data-baseweb="select"] > div > div {
-        background-color: #1E293B !important;
-    }
+    }}
     section[data-testid="stSidebar"] div[data-baseweb="select"] span,
-    section[data-testid="stSidebar"] div[data-baseweb="select"] svg,
-    section[data-testid="stSidebar"] div[data-baseweb="select"] button {
-        color: #F8FAFC !important;
-        fill: #94A3B8 !important;
-        background-color: transparent !important;
-        font-weight: 500 !important;
-    }
-    section[data-testid="stSidebar"] div[data-baseweb="select"] > div:hover {
-        border-color: #475569 !important;
-    }
+    section[data-testid="stSidebar"] div[data-baseweb="select"] svg {{
+        color: #0F172A !important;
+        fill: #475569 !important;
+    }}
 
-    .sidebar-section-lbl {
-        font-size: 0.72rem;
+    .sidebar-section-lbl {{
+        font-size: 0.70rem;
         font-weight: 700;
         letter-spacing: 0.08em;
         text-transform: uppercase;
         color: #64748B;
-        margin-bottom: 8px;
-    }
-    .sidebar-info-box {
-        background-color: #1E293B;
-        border: 1px solid #334155;
+        margin: 6px 0 6px 4px;
+    }}
+    .sidebar-brand-wrap {{
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }}
+    .sidebar-brand-badge {{
+        background: #2563EB;
+        color: #FFFFFF;
+        width: 36px;
+        height: 36px;
+        border-radius: 9px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 800;
+        font-size: 17px;
+        flex-shrink: 0;
+        box-shadow: 0 2px 6px rgba(37, 99, 235, 0.25);
+    }}
+    .sidebar-logo-img {{
+        width: 36px;
+        height: 36px;
+        object-fit: cover;
+        border-radius: 9px;
+        border: 1px solid #CBD5E1;
+        background-color: #FFFFFF;
+        flex-shrink: 0;
+    }}
+    .sidebar-brand-title {{
+        font-size: 0.94rem;
+        font-weight: 800;
+        color: #0F172A;
+        line-height: 1.15;
+    }}
+    .sidebar-brand-sub {{
+        font-size: 0.70rem;
+        color: #64748B;
+        margin-top: 1px;
+    }}
+    .mini-vehicle-badge {{
+        background-color: #FFFFFF;
+        border: 1px solid #CBD5E1;
         border-radius: 8px;
-        padding: 8px 12px;
-        margin-top: 8px;
-        font-size: 0.82rem;
-        color: #CBD5E1;
-    }
-    .sidebar-user-row {
+        padding: 6px 2px;
+        text-align: center;
+        font-size: 0.62rem;
+        font-weight: 700;
+        color: #0F172A;
+        margin: 10px 0;
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    }}
+    .sidebar-user-row {{
         display: flex;
         align-items: center;
         gap: 6px;
-        font-size: 0.80rem;
-        color: #94A3B8;
-        margin-top: 2px;
-    }
-    .sidebar-user-badge {
-        background-color: #1E293B;
-        color: #E2E8F0;
-        border: 1px solid #334155;
-        padding: 1px 7px;
+        font-size: 0.76rem;
+        color: #64748B;
+        margin-top: 8px;
+    }}
+    .sidebar-user-badge {{
+        background-color: #FFFFFF;
+        color: #0F172A;
+        border: 1px solid #CBD5E1;
+        padding: 1px 6px;
         border-radius: 5px;
         font-family: monospace;
-        font-size: 0.76rem;
-    }
-    .sidebar-live-dot {
+        font-size: 0.72rem;
+        font-weight: 600;
+    }}
+    .sidebar-live-dot {{
         display: inline-block;
         width: 8px;
         height: 8px;
         border-radius: 50%;
         background-color: #10B981;
         box-shadow: 0 0 6px #10B981;
-        margin: 0 3px 0 0;
-    }
-    .sidebar-live-text {
-        color: #10B981;
+        margin-right: 2px;
+    }}
+    .sidebar-live-text {{
+        color: #059669;
         font-weight: 600;
-    }
+    }}
 
-    section[data-testid="stSidebar"] .stDownloadButton > button,
-    section[data-testid="stSidebar"] .stButton > button {
-        background-color: #1E293B !important;
-        color: #F8FAFC !important;
-        border: 1px solid #334155 !important;
-        border-radius: 8px !important;
-        font-weight: 600 !important;
-    }
-    section[data-testid="stSidebar"] .stDownloadButton > button:hover,
-    section[data-testid="stSidebar"] .stButton > button:hover {
-        background-color: #334155 !important;
-        border-color: #475569 !important;
-    }
-    section[data-testid="stSidebar"] .stDownloadButton > button p,
-    section[data-testid="stSidebar"] .stButton > button p {
-        color: #F8FAFC !important;
-    }
+    /* Hide tiny marker containers so they don't add vertical gaps in Sidebar */
+    section[data-testid="stSidebar"] div.element-container:has(.nav-active-marker),
+    section[data-testid="stSidebar"] div.element-container:has(.util-backup-marker),
+    section[data-testid="stSidebar"] div.element-container:has(.util-logout-marker),
+    section[data-testid="stSidebar"] div.element-container:has(.sb-toggle-marker) {{
+        display: none !important;
+        margin: 0 !important;
+        padding: 0 !important;
+    }}
 
     div[data-testid="stDataFrame"] [role="columnheader"],
-    div[data-testid="stDataEditor"] [role="columnheader"] {
+    div[data-testid="stDataEditor"] [role="columnheader"] {{
         text-align: center !important;
         justify-content: center !important;
-    }
+    }}
     div[data-testid="stDataFrame"] [role="columnheader"] > div,
-    div[data-testid="stDataEditor"] [role="columnheader"] > div {
+    div[data-testid="stDataEditor"] [role="columnheader"] > div {{
         justify-content: center !important;
         text-align: center !important;
         width: 100% !important;
-    }
+    }}
 
-    .sidebar-brand-wrap {
-        display: flex;
-        align-items: center;
-        gap: 11px;
-        margin-bottom: 6px;
-    }
-    .sidebar-logo-img {
-        width: 44px;
-        height: 44px;
-        object-fit: cover;
-        border-radius: 50%;
-        border: 1.5px solid #334155;
-        background-color: #FFFFFF;
-        flex-shrink: 0;
-    }
-    .sidebar-brand-title {
-        font-size: 1.15rem;
-        font-weight: 700;
-        color: #F8FAFC;
-        line-height: 1.25;
-    }
-
-    .kpi-card {
+    .kpi-card {{
         background: #FFFFFF;
         border: 1px solid #E2E8F0;
         border-radius: 12px;
         padding: 16px 18px;
         box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
         margin-bottom: 10px;
-    }
-    .kpi-title {
+    }}
+    .kpi-title {{
         font-size: 0.76rem;
         font-weight: 700;
         text-transform: uppercase;
         letter-spacing: 0.04em;
         color: #64748B;
         margin-bottom: 6px;
-    }
-    .kpi-value {
+    }}
+    .kpi-value {{
         font-size: 1.38rem;
         font-weight: 800;
         color: #0F172A;
         font-variant-numeric: tabular-nums;
         line-height: 1.2;
-    }
-    .kpi-sub {
+    }}
+    .kpi-sub {{
         font-size: 0.76rem;
         margin-top: 6px;
         font-weight: 500;
-    }
-    .badge-green {
+    }}
+    .badge-green {{
         background-color: #DCFCE7;
         color: #166534;
         padding: 2px 8px;
         border-radius: 999px;
         font-weight: 600;
-    }
-    .badge-blue {
+    }}
+    .badge-blue {{
         background-color: #DBEAFE;
         color: #1E40AF;
         padding: 2px 8px;
         border-radius: 999px;
         font-weight: 600;
-    }
-    .badge-amber {
+    }}
+    .badge-amber {{
         background-color: #FEF3C7;
         color: #92400E;
         padding: 2px 8px;
         border-radius: 999px;
         font-weight: 600;
-    }
-    .badge-red {
+    }}
+    .badge-red {{
         background-color: #FEE2E2;
         color: #991B1B;
         padding: 2px 8px;
         border-radius: 999px;
         font-weight: 600;
-    }
-    .ready-pdf-badge {
+    }}
+    .ready-pdf-badge {{
         background-color: #DCFCE7;
         color: #166534;
         border: 1px solid #86EFAC;
@@ -522,16 +543,16 @@ st.markdown("""
         text-align: center;
         margin-top: 6px;
         margin-bottom: 6px;
-    }
-    .section-box {
+    }}
+    .section-box {{
         background: #FFFFFF;
         border: 1px solid #E2E8F0;
         border-radius: 12px;
         padding: 18px 22px;
         box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
         margin-bottom: 16px;
-    }
-    .section-header {
+    }}
+    .section-header {{
         font-size: 1.0rem;
         font-weight: 700;
         color: #0F172A;
@@ -541,15 +562,15 @@ st.markdown("""
         display: flex;
         align-items: center;
         gap: 8px;
-    }
+    }}
 
-    div[data-testid="stVerticalBlockBorderWrapper"] {
+    div[data-testid="stVerticalBlockBorderWrapper"] {{
         background-color: #FFFFFF !important;
         border: 1px solid #E2E8F0 !important;
         border-radius: 12px !important;
         padding: 6px 8px !important;
         box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04) !important;
-    }
+    }}
 </style>
 """, unsafe_allow_html=True)
 
@@ -633,7 +654,7 @@ def check_authentication():
     if LOGO_DATA_URI:
         logo_html = f'<img src="{LOGO_DATA_URI}" alt="Genius Truck Portal Logo"/>'
     else:
-        logo_html = '<div style="font-size:3rem; margin-bottom:6px;">🚛</div>'
+        logo_html = '<div style="background:#2563EB;color:#FFF;width:56px;height:56px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:26px;margin:0 auto 10px auto;">G</div>'
 
     with st.form("login_form"):
         st.markdown(f"""
@@ -649,6 +670,8 @@ def check_authentication():
         if st.form_submit_button("Sign In to Genius Truck Portal", use_container_width=True):
             if u_in in users_dict and str(users_dict[u_in]) == p_in:
                 st.session_state["authenticated_user"] = u_in
+                if u_in != "admin":
+                    st.session_state["nav_page"] = "Daily Operations"
                 st.rerun()
             else:
                 st.error("Username သို့မဟုတ် Password မှားယွင်းနေပါသည်။")
@@ -840,7 +863,6 @@ def esc_html(val, default=""):
 
 
 def dfs_are_equal(df1, df2):
-    """Compare two DataFrames reliably regardless of int/float/None/NaN differences."""
     if df1 is None and df2 is None:
         return True
     if df1 is None or df2 is None:
@@ -858,7 +880,6 @@ def dfs_are_equal(df1, df2):
 
 
 def filter_entry_trips(df):
-    """Filter strictly to rows that contain actual entry data (excludes blank rows)."""
     if df is None or df.empty:
         return pd.DataFrame(columns=[
             "Date", "Status", "Route (Warehouse)", "Base Rate", "Fuel Extra",
@@ -878,7 +899,6 @@ def filter_entry_trips(df):
 
 
 def filter_entry_expenses(df):
-    """Filter strictly to expense rows that contain actual entry data."""
     if df is None or df.empty:
         return pd.DataFrame(columns=["Date", "Category", "Description", "Voucher No.", "Amount"])
     d = df.copy()
@@ -891,11 +911,10 @@ def filter_entry_expenses(df):
 def load_vehicles_df():
     conn = get_conn()
     try:
-        df = pd.read_sql_query(
+        return pd.read_sql_query(
             'SELECT vehicle_no AS "Vehicle No.", vehicle_type AS "Vehicle Type", owner_name AS "Owner Name", default_driver AS "Default Driver", basic_salary AS "Basic Salary" FROM vehicles ORDER BY vehicle_no ASC',
             conn
         )
-        return df
     finally:
         release_conn(conn)
 
@@ -962,11 +981,10 @@ def save_vehicles_df(df, active_month_year=None):
 def load_routes_df():
     conn = get_conn()
     try:
-        df = pd.read_sql_query(
+        return pd.read_sql_query(
             'SELECT route_name AS "Route Name", base_rate AS "Base Rate", fuel_extra AS "Fuel Extra", driver_comm AS "Driver Comm." FROM routes_master ORDER BY route_name ASC',
             conn
         )
-        return df
     finally:
         release_conn(conn)
 
@@ -1004,11 +1022,10 @@ def save_routes_df(df):
 def load_expense_presets_df():
     conn = get_conn()
     try:
-        df = pd.read_sql_query(
+        return pd.read_sql_query(
             'SELECT preset_name AS "Preset Name", category AS "Category", description AS "Description", default_amount AS "Default Amount" FROM expense_presets ORDER BY preset_name ASC',
             conn
         )
-        return df
     finally:
         release_conn(conn)
 
@@ -2041,7 +2058,7 @@ def convert_excel_bytes_to_pdf(xlsx_bytes, base_filename):
 
 
 # ---------------------------------------------------------
-# Sidebar Navigation & Context Selectors (Role-Based + Icons)
+# Sidebar Navigation & Mini Icon Rail (Option 2 Light Card)
 # ---------------------------------------------------------
 vehicles_df = load_vehicles_df()
 routes_df = load_routes_df()
@@ -2051,63 +2068,136 @@ current_user = st.session_state["authenticated_user"]
 is_admin = (current_user == "admin")
 role_badge = "ADMIN" if is_admin else "STAFF"
 
-NAV_LABELS = {
-    "Executive Dashboard": "📊  Executive Dashboard",
-    "Daily Operations": "🚛  Daily Operations",
-    "Fleet & Rate Master": "⚙️  Fleet & Rate Master",
-    "Reports & Export": "📄  Reports & Export",
-}
+months_list = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+years_list = [2025, 2026, 2027, 2028, 2029, 2030]
+vehicle_list = vehicles_df["Vehicle No."].dropna().tolist()
+if not vehicle_list:
+    vehicle_list = ["6D-6342"]
+
+# Keep session values safe if vehicle list changed
+if st.session_state["selected_vehicle"] not in vehicle_list:
+    st.session_state["selected_vehicle"] = vehicle_list[0]
+if st.session_state["sel_month"] not in months_list:
+    st.session_state["sel_month"] = "Dec"
+if st.session_state["sel_year"] not in years_list:
+    st.session_state["sel_year"] = 2026
+
+NAV_ITEMS = [
+    ("Executive Dashboard", ":material/dashboard:"),
+    ("Daily Operations", ":material/assignment:"),
+    ("Fleet & Rate Master", ":material/tune:"),
+    ("Reports & Export", ":material/assessment:"),
+]
+allowed_nav = NAV_ITEMS if is_admin else [x for x in NAV_ITEMS if x[0] in ["Daily Operations", "Reports & Export"]]
+allowed_nav_names = [x[0] for x in allowed_nav]
+if st.session_state["nav_page"] not in allowed_nav_names:
+    st.session_state["nav_page"] = allowed_nav_names[0]
 
 with st.sidebar:
-    if LOGO_DATA_URI:
+    # 1. Header: Brand Badge + Expand/Collapse Toggle
+    if is_mini:
+        logo_html_mini = (
+            f'<img src="{LOGO_DATA_URI}" class="sidebar-logo-img" alt="G"/>'
+            if LOGO_DATA_URI
+            else '<div class="sidebar-brand-badge">G</div>'
+        )
+        st.markdown(f'<div style="display:flex; justify-content:center; margin-bottom:8px;">{logo_html_mini}</div>', unsafe_allow_html=True)
+        st.markdown('<div class="sb-toggle-marker"></div>', unsafe_allow_html=True)
+        if st.button("", icon=":material/chevron_right:", help="Expand Sidebar", use_container_width=True, key="btn_sb_expand"):
+            st.session_state["sidebar_mini"] = False
+            st.rerun()
+    else:
+        hc1, hc2 = st.columns([4.4, 1], vertical_alignment="center")
+        with hc1:
+            logo_html_full = (
+                f'<img src="{LOGO_DATA_URI}" class="sidebar-logo-img" alt="Logo"/>'
+                if LOGO_DATA_URI
+                else '<div class="sidebar-brand-badge">G</div>'
+            )
+            st.markdown(f"""
+            <div class="sidebar-brand-wrap">
+                {logo_html_full}
+                <div>
+                    <div class="sidebar-brand-title">Genius Truck Portal</div>
+                    <div class="sidebar-brand-sub">Cloud Enterprise Fleet</div>
+                </div>
+            </div>
+            """, unsafe_allow_html=True)
+        with hc2:
+            st.markdown('<div class="sb-toggle-marker"></div>', unsafe_allow_html=True)
+            if st.button("", icon=":material/chevron_left:", help="Collapse to Shortcut Bar", key="btn_sb_collapse"):
+                st.session_state["sidebar_mini"] = True
+                st.rerun()
+
         st.markdown(f"""
-        <div class="sidebar-brand-wrap">
-            <img src="{LOGO_DATA_URI}" class="sidebar-logo-img" alt="Logo"/>
-            <div class="sidebar-brand-title">Genius Truck Portal</div>
+        <div class="sidebar-user-row">
+            <span>User:</span>
+            <span class="sidebar-user-badge">{esc_html(current_user)}</span>
+            <span>({role_badge})</span>
         </div>
         """, unsafe_allow_html=True)
-    else:
-        st.markdown("## **Genius Truck Portal**")
-
-    st.markdown(f"""
-    <div class="sidebar-user-row">
-        <span>User:</span>
-        <span class="sidebar-user-badge">{esc_html(current_user)}</span>
-        <span>({role_badge})</span>
-    </div>
-    """, unsafe_allow_html=True)
 
     st.divider()
-    st.markdown('<div class="sidebar-section-lbl">NAVIGATION</div>', unsafe_allow_html=True)
 
-    if is_admin:
-        nav_keys = ["Executive Dashboard", "Daily Operations", "Fleet & Rate Master", "Reports & Export"]
-    else:
-        nav_keys = ["Daily Operations", "Reports & Export"]
+    # 2. Navigation Menu (Uniform Material Outline Icons)
+    if not is_mini:
+        st.markdown('<div class="sidebar-section-lbl">NAVIGATION</div>', unsafe_allow_html=True)
 
-    nav_page = st.radio(
-        "NAVIGATION",
-        options=nav_keys,
-        format_func=lambda k: NAV_LABELS[k],
-        label_visibility="collapsed"
-    )
+    for label, icon_name in allowed_nav:
+        if st.session_state["nav_page"] == label:
+            st.markdown('<div class="nav-active-marker"></div>', unsafe_allow_html=True)
+        btn_label = "" if is_mini else label
+        if st.button(btn_label, icon=icon_name, help=label, use_container_width=True, key=f"nav_btn_{label}"):
+            st.session_state["nav_page"] = label
+            st.rerun()
 
     st.divider()
-    st.markdown('<div class="sidebar-section-lbl">ACTIVE PERIOD & VEHICLE</div>', unsafe_allow_html=True)
-    months_list = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
-    years_list = [2025, 2026, 2027, 2028, 2029, 2030]
-    mc_1, mc_2 = st.columns([1, 1])
-    with mc_1:
-        sel_month = st.selectbox("Month", options=months_list, index=11)
-    with mc_2:
-        sel_year = st.selectbox("Year", options=years_list, index=1)
+
+    # 3. Active Period & Vehicle (Floating White Card / Mini Badge)
+    if is_mini:
+        cur_veh_short = esc_html(st.session_state["selected_vehicle"])
+        st.markdown(f'<div class="mini-vehicle-badge" title="Active: {cur_veh_short} ({st.session_state["sel_month"]}-{st.session_state["sel_year"]})">{cur_veh_short}</div>', unsafe_allow_html=True)
+        sel_month = st.session_state["sel_month"]
+        sel_year = st.session_state["sel_year"]
+        selected_vehicle = st.session_state["selected_vehicle"]
+    else:
+        st.markdown('<div class="sidebar-section-lbl">ACTIVE PERIOD & VEHICLE</div>', unsafe_allow_html=True)
+        with st.container(border=True):
+            mc_1, mc_2 = st.columns([1, 1])
+            with mc_1:
+                sel_month = st.selectbox(
+                    "Month",
+                    options=months_list,
+                    index=months_list.index(st.session_state["sel_month"]),
+                    key="sb_month_select"
+                )
+                st.session_state["sel_month"] = sel_month
+            with mc_2:
+                sel_year = st.selectbox(
+                    "Year",
+                    options=years_list,
+                    index=years_list.index(st.session_state["sel_year"]),
+                    key="sb_year_select"
+                )
+                st.session_state["sel_year"] = sel_year
+
+            selected_vehicle = st.selectbox(
+                "Selected Vehicle",
+                options=vehicle_list,
+                index=vehicle_list.index(st.session_state["selected_vehicle"]),
+                key="sb_veh_select"
+            )
+            st.session_state["selected_vehicle"] = selected_vehicle
+
+            v_match_sb = vehicles_df[vehicles_df["Vehicle No."] == selected_vehicle]
+            sb_drv = str(v_match_sb.iloc[0]["Default Driver"]) if not v_match_sb.empty else "-"
+            st.markdown(f"""
+            <div style="font-size:0.78rem; color:#475569; margin-top:4px; padding-top:6px; border-top:1px solid #F1F5F9;">
+                <span style="color:#64748B;">Default Driver:</span> <b style="color:#0F172A;">{esc_html(sb_drv or '-')}</b>
+            </div>
+            """, unsafe_allow_html=True)
+
     month_year = f"{sel_month}-{sel_year}"
-
-    vehicle_list = vehicles_df["Vehicle No."].dropna().tolist()
-    if not vehicle_list:
-        vehicle_list = ["6D-6342"]
-    selected_vehicle = st.selectbox("Selected Vehicle", options=vehicle_list)
-
     veh_info = vehicles_df[vehicles_df["Vehicle No."] == selected_vehicle]
     if not veh_info.empty:
         default_owner = str(veh_info.iloc[0]["Owner Name"])
@@ -2116,27 +2206,24 @@ with st.sidebar:
     else:
         default_owner, default_driver, default_sal = "Ko Shein Mon", "", 200000
 
-    st.markdown(f"""
-    <div class="sidebar-info-box">
-        <div style="font-size:0.70rem; color:#64748B; text-transform:uppercase; font-weight:700; letter-spacing:0.05em;">Default Driver</div>
-        <div style="color:#F8FAFC; font-weight:600; margin-top:2px;">{esc_html(default_driver or '-')}</div>
-    </div>
-    """, unsafe_allow_html=True)
-
     st.divider()
-    st.markdown("""
-    <div style="display:flex; align-items:center; gap:6px; font-size:0.78rem; color:#94A3B8; margin-bottom:10px;">
-        <span class="sidebar-live-dot"></span>
-        <span class="sidebar-live-text">Live Connection</span>
-        <span>• Supabase PostgreSQL</span>
-    </div>
-    """, unsafe_allow_html=True)
+
+    # 4. Connection Status + Utility Buttons (Backup & Logout)
+    if not is_mini:
+        st.markdown("""
+        <div style="display:flex; align-items:center; gap:6px; font-size:0.76rem; color:#64748B; margin-bottom:10px;">
+            <span class="sidebar-live-dot"></span>
+            <span class="sidebar-live-text">Live</span>
+            <span>• Supabase PostgreSQL</span>
+        </div>
+        """, unsafe_allow_html=True)
 
     if is_admin:
-        if st.button("Prepare Cloud JSON Backup", use_container_width=True):
+        st.markdown('<div class="util-backup-marker"></div>', unsafe_allow_html=True)
+        if st.button("" if is_mini else "Prepare Cloud JSON Backup", icon=":material/cloud_upload:", help="Prepare Cloud JSON Backup", use_container_width=True, key="btn_sb_backup"):
             st.session_state["json_backup_ready"] = export_full_json_backup()
 
-        if "json_backup_ready" in st.session_state:
+        if "json_backup_ready" in st.session_state and not is_mini:
             st.download_button(
                 label="Download JSON Backup",
                 data=st.session_state["json_backup_ready"],
@@ -2145,9 +2232,12 @@ with st.sidebar:
                 use_container_width=True
             )
 
-    if st.button("Logout", use_container_width=True):
+    st.markdown('<div class="util-logout-marker"></div>', unsafe_allow_html=True)
+    if st.button("" if is_mini else "Logout", icon=":material/logout:", help="Logout", use_container_width=True, key="btn_sb_logout"):
         st.session_state["authenticated_user"] = None
         st.rerun()
+
+nav_page = st.session_state["nav_page"]
 
 
 # ---------------------------------------------------------
