@@ -79,13 +79,21 @@ st.markdown(
     }}
 
     /* =====================================================================
-       HIDE STREAMLIT / GITHUB TOOLBAR, FOOTER & HEADER BUTTONS
+       HIDE STREAMLIT / GITHUB TOOLBAR, FOOTER & "MANAGE APP" BUTTON
        ===================================================================== */
     #MainMenu {{visibility: hidden !important; display: none !important;}}
     footer {{visibility: hidden !important; display: none !important;}}
-    [data-testid="stToolbar"] {{display: none !important;}}
-    [data-testid="stDecoration"] {{display: none !important;}}
-    .stAppDeployButton {{display: none !important;}}
+    [data-testid="stToolbar"],
+    [data-testid="stDecoration"],
+    [data-testid="stStatusWidget"],
+    [data-testid="manage-app-button"],
+    .stAppDeployButton,
+    .stDeployButton,
+    .viewerBadge_container__1QSob,
+    .viewerBadge_link__qRIco {{
+        display: none !important;
+        visibility: hidden !important;
+    }}
     [data-testid="stHeader"] {{
         background: transparent !important;
         visibility: hidden !important;
@@ -202,50 +210,61 @@ st.markdown(
 
     /* Semantic Button Overrides via Marker Divs */
     div.btn-amber-marker ~ div[data-testid="stFormSubmitButton"] > button,
-    div.element-container:has(.btn-amber-marker) + div.element-container div[data-testid="stFormSubmitButton"] > button {{
+    div.element-container:has(.btn-amber-marker) + div.element-container div[data-testid="stFormSubmitButton"] > button,
+    div.stElementContainer:has(.btn-amber-marker) + div.stElementContainer div[data-testid="stFormSubmitButton"] > button {{
         background-color: #D97706 !important;
         color: #FFFFFF !important;
         border: 1px solid #B45309 !important;
     }}
-    div.element-container:has(.btn-amber-marker) + div.element-container div[data-testid="stFormSubmitButton"] > button:hover {{
+    div.element-container:has(.btn-amber-marker) + div.element-container div[data-testid="stFormSubmitButton"] > button:hover,
+    div.stElementContainer:has(.btn-amber-marker) + div.stElementContainer div[data-testid="stFormSubmitButton"] > button:hover {{
         background-color: #B45309 !important;
     }}
-    div.element-container:has(.btn-amber-marker) + div.element-container div[data-testid="stFormSubmitButton"] > button p {{
+    div.element-container:has(.btn-amber-marker) + div.element-container div[data-testid="stFormSubmitButton"] > button p,
+    div.stElementContainer:has(.btn-amber-marker) + div.stElementContainer div[data-testid="stFormSubmitButton"] > button p {{
         color: #FFFFFF !important;
     }}
 
-    div.element-container:has(.btn-emerald-marker) + div.element-container div[data-testid="stFormSubmitButton"] > button {{
+    div.element-container:has(.btn-emerald-marker) + div.element-container div[data-testid="stFormSubmitButton"] > button,
+    div.stElementContainer:has(.btn-emerald-marker) + div.stElementContainer div[data-testid="stFormSubmitButton"] > button {{
         background-color: #059669 !important;
         color: #FFFFFF !important;
         border: 1px solid #047857 !important;
     }}
-    div.element-container:has(.btn-emerald-marker) + div.element-container div[data-testid="stFormSubmitButton"] > button:hover {{
+    div.element-container:has(.btn-emerald-marker) + div.element-container div[data-testid="stFormSubmitButton"] > button:hover,
+    div.stElementContainer:has(.btn-emerald-marker) + div.stElementContainer div[data-testid="stFormSubmitButton"] > button:hover {{
         background-color: #047857 !important;
     }}
-    div.element-container:has(.btn-emerald-marker) + div.element-container div[data-testid="stFormSubmitButton"] > button p {{
+    div.element-container:has(.btn-emerald-marker) + div.element-container div[data-testid="stFormSubmitButton"] > button p,
+    div.stElementContainer:has(.btn-emerald-marker) + div.stElementContainer div[data-testid="stFormSubmitButton"] > button p {{
         color: #FFFFFF !important;
     }}
 
-    div.element-container:has(.btn-danger-marker) + div.element-container div[data-testid="stFormSubmitButton"] > button {{
+    div.element-container:has(.btn-danger-marker) + div.element-container div[data-testid="stFormSubmitButton"] > button,
+    div.stElementContainer:has(.btn-danger-marker) + div.stElementContainer div[data-testid="stFormSubmitButton"] > button {{
         background-color: #FEF2F2 !important;
         color: #DC2626 !important;
         border: 1px solid #DC2626 !important;
     }}
-    div.element-container:has(.btn-danger-marker) + div.element-container div[data-testid="stFormSubmitButton"] > button:hover {{
+    div.element-container:has(.btn-danger-marker) + div.element-container div[data-testid="stFormSubmitButton"] > button:hover,
+    div.stElementContainer:has(.btn-danger-marker) + div.stElementContainer div[data-testid="stFormSubmitButton"] > button:hover {{
         background-color: #FEE2E2 !important;
         border-color: #B91C1C !important;
     }}
-    div.element-container:has(.btn-danger-marker) + div.element-container div[data-testid="stFormSubmitButton"] > button p {{
+    div.element-container:has(.btn-danger-marker) + div.element-container div[data-testid="stFormSubmitButton"] > button p,
+    div.stElementContainer:has(.btn-danger-marker) + div.stElementContainer div[data-testid="stFormSubmitButton"] > button p {{
         color: #DC2626 !important;
         font-weight: 600 !important;
     }}
 
-    div.element-container:has(.btn-royal-marker) + div.element-container div[data-testid="stFormSubmitButton"] > button {{
+    div.element-container:has(.btn-royal-marker) + div.element-container div[data-testid="stFormSubmitButton"] > button,
+    div.stElementContainer:has(.btn-royal-marker) + div.stElementContainer div[data-testid="stFormSubmitButton"] > button {{
         background-color: #2563EB !important;
         color: #FFFFFF !important;
         border: 1px solid #1D4ED8 !important;
     }}
-    div.element-container:has(.btn-royal-marker) + div.element-container div[data-testid="stFormSubmitButton"] > button:hover {{
+    div.element-container:has(.btn-royal-marker) + div.element-container div[data-testid="stFormSubmitButton"] > button:hover,
+    div.stElementContainer:has(.btn-royal-marker) + div.stElementContainer div[data-testid="stFormSubmitButton"] > button:hover {{
         background-color: #1D4ED8 !important;
     }}
 
@@ -262,11 +281,16 @@ st.markdown(
     }}
 
     /* =====================================================================
-       DEEP CHARCOAL & AMBER ACCENT SIDEBAR (TRUCK / LOGISTICS VIBE)
+       DEEP CHARCOAL & AMBER ACCENT SIDEBAR (SCREEN + PRINT)
        ===================================================================== */
-    section[data-testid="stSidebar"] {{
+    section[data-testid="stSidebar"],
+    section[data-testid="stSidebar"] > div,
+    section[data-testid="stSidebar"] [data-testid="stSidebarContent"],
+    section[data-testid="stSidebar"] [data-testid="stSidebarUserContent"] {{
         background-color: #18181B !important;
         color: #E4E4E7 !important;
+    }}
+    section[data-testid="stSidebar"] {{
         border-right: 1px solid #27272A !important;
         min-width: {sidebar_width} !important;
         max-width: {sidebar_width} !important;
@@ -275,13 +299,13 @@ st.markdown(
     }}
     section[data-testid="stSidebar"] > div:first-child {{
         padding: {"14px 8px" if is_mini else "18px 16px"} !important;
-        background-color: #18181B !important;
     }}
     section[data-testid="stSidebar"] .stMarkdown,
     section[data-testid="stSidebar"] label,
     section[data-testid="stSidebar"] p,
-    section[data-testid="stSidebar"] span {{
-        color: #E4E4E7 !important;
+    section[data-testid="stSidebar"] span,
+    section[data-testid="stSidebar"] div {{
+        color: #E4E4E7;
     }}
     section[data-testid="stSidebar"] hr {{
         border-color: #27272A !important;
@@ -291,7 +315,7 @@ st.markdown(
     /* Sidebar Navigation & Utility Buttons */
     section[data-testid="stSidebar"] .stButton > button {{
         background-color: #27272A !important;
-        color: #E4E4E7 !important;
+        color: #F4F4F5 !important;
         border: 1px solid #3F3F46 !important;
         border-radius: 9px !important;
         font-weight: 500 !important;
@@ -308,25 +332,29 @@ st.markdown(
     }}
     section[data-testid="stSidebar"] .stButton > button p,
     section[data-testid="stSidebar"] .stButton > button span {{
-        color: inherit !important;
+        color: #F4F4F5 !important;
         font-size: 0.88rem !important;
     }}
 
-    /* Active Navigation Pill (Amber Orange Accent) */
-    section[data-testid="stSidebar"] div.element-container:has(.nav-active-marker) + div.element-container div[data-testid="stButton"] > button {{
+    /* Active Navigation Pill (Amber Orange Accent - Supports stElementContainer & element-container) */
+    section[data-testid="stSidebar"] div.stElementContainer:has(.nav-active-marker) + div.stElementContainer button,
+    section[data-testid="stSidebar"] div.element-container:has(.nav-active-marker) + div.element-container button {{
         background-color: #F97316 !important;
         color: #09090B !important;
         border: 1px solid #EA580C !important;
         font-weight: 700 !important;
     }}
-    section[data-testid="stSidebar"] div.element-container:has(.nav-active-marker) + div.element-container div[data-testid="stButton"] > button p,
-    section[data-testid="stSidebar"] div.element-container:has(.nav-active-marker) + div.element-container div[data-testid="stButton"] > button span {{
+    section[data-testid="stSidebar"] div.stElementContainer:has(.nav-active-marker) + div.stElementContainer button p,
+    section[data-testid="stSidebar"] div.stElementContainer:has(.nav-active-marker) + div.stElementContainer button span,
+    section[data-testid="stSidebar"] div.element-container:has(.nav-active-marker) + div.element-container button p,
+    section[data-testid="stSidebar"] div.element-container:has(.nav-active-marker) + div.element-container button span {{
         color: #09090B !important;
         font-weight: 700 !important;
     }}
 
     /* Outline Utility Buttons (Backup) */
-    section[data-testid="stSidebar"] div.element-container:has(.util-backup-marker) + div.element-container div[data-testid="stButton"] > button,
+    section[data-testid="stSidebar"] div.stElementContainer:has(.util-backup-marker) + div.stElementContainer button,
+    section[data-testid="stSidebar"] div.element-container:has(.util-backup-marker) + div.element-container button,
     section[data-testid="stSidebar"] .stDownloadButton > button {{
         background-color: #27272A !important;
         color: #E4E4E7 !important;
@@ -334,7 +362,8 @@ st.markdown(
         border-radius: 9px !important;
         font-weight: 600 !important;
     }}
-    section[data-testid="stSidebar"] div.element-container:has(.util-backup-marker) + div.element-container div[data-testid="stButton"] > button:hover,
+    section[data-testid="stSidebar"] div.stElementContainer:has(.util-backup-marker) + div.stElementContainer button:hover,
+    section[data-testid="stSidebar"] div.element-container:has(.util-backup-marker) + div.element-container button:hover,
     section[data-testid="stSidebar"] .stDownloadButton > button:hover {{
         background-color: #3F3F46 !important;
         border-color: #F97316 !important;
@@ -342,21 +371,28 @@ st.markdown(
     }}
 
     /* Logout Button */
-    section[data-testid="stSidebar"] div.element-container:has(.util-logout-marker) + div.element-container div[data-testid="stButton"] > button {{
+    section[data-testid="stSidebar"] div.stElementContainer:has(.util-logout-marker) + div.stElementContainer button,
+    section[data-testid="stSidebar"] div.element-container:has(.util-logout-marker) + div.element-container button {{
         background-color: #27272A !important;
         color: #F87171 !important;
         border: 1px solid #7F1D1D !important;
         border-radius: 9px !important;
         font-weight: 600 !important;
     }}
-    section[data-testid="stSidebar"] div.element-container:has(.util-logout-marker) + div.element-container div[data-testid="stButton"] > button:hover {{
+    section[data-testid="stSidebar"] div.stElementContainer:has(.util-logout-marker) + div.stElementContainer button p,
+    section[data-testid="stSidebar"] div.element-container:has(.util-logout-marker) + div.element-container button p {{
+        color: #F87171 !important;
+    }}
+    section[data-testid="stSidebar"] div.stElementContainer:has(.util-logout-marker) + div.stElementContainer button:hover,
+    section[data-testid="stSidebar"] div.element-container:has(.util-logout-marker) + div.element-container button:hover {{
         background-color: #450A0A !important;
         border-color: #EF4444 !important;
         color: #FCA5A5 !important;
     }}
 
     /* Collapse / Expand Toggle Button */
-    section[data-testid="stSidebar"] div.element-container:has(.sb-toggle-marker) + div.element-container div[data-testid="stButton"] > button {{
+    section[data-testid="stSidebar"] div.stElementContainer:has(.sb-toggle-marker) + div.stElementContainer button,
+    section[data-testid="stSidebar"] div.element-container:has(.sb-toggle-marker) + div.element-container button {{
         background-color: #27272A !important;
         color: #E4E4E7 !important;
         border: 1px solid #3F3F46 !important;
@@ -365,7 +401,8 @@ st.markdown(
         min-height: 32px !important;
         justify-content: center !important;
     }}
-    section[data-testid="stSidebar"] div.element-container:has(.sb-toggle-marker) + div.element-container div[data-testid="stButton"] > button:hover {{
+    section[data-testid="stSidebar"] div.stElementContainer:has(.sb-toggle-marker) + div.stElementContainer button:hover,
+    section[data-testid="stSidebar"] div.element-container:has(.sb-toggle-marker) + div.element-container button:hover {{
         background-color: #3F3F46 !important;
         border-color: #F97316 !important;
         color: #F97316 !important;
@@ -374,7 +411,7 @@ st.markdown(
     /* Dark Container Card inside Sidebar (Active Period & Vehicle) */
     section[data-testid="stSidebar"] div[data-testid="stVerticalBlockBorderWrapper"] {{
         background-color: #202023 !important;
-        border: 1px solid #27272A !important;
+        border: 1px solid #3F3F46 !important;
         border-radius: 12px !important;
         padding: 8px 10px !important;
         box-shadow: none !important;
@@ -484,6 +521,10 @@ st.markdown(
     }}
 
     /* Hide tiny marker containers so they don't add vertical gaps in Sidebar */
+    section[data-testid="stSidebar"] div.stElementContainer:has(.nav-active-marker),
+    section[data-testid="stSidebar"] div.stElementContainer:has(.util-backup-marker),
+    section[data-testid="stSidebar"] div.stElementContainer:has(.util-logout-marker),
+    section[data-testid="stSidebar"] div.stElementContainer:has(.sb-toggle-marker),
     section[data-testid="stSidebar"] div.element-container:has(.nav-active-marker),
     section[data-testid="stSidebar"] div.element-container:has(.util-backup-marker),
     section[data-testid="stSidebar"] div.element-container:has(.util-logout-marker),
@@ -599,6 +640,18 @@ st.markdown(
         border-radius: 12px !important;
         padding: 6px 8px !important;
         box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04) !important;
+    }}
+
+    /* Force background colors during Print-to-PDF */
+    @media print {{
+        * {{
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+        }}
+        section[data-testid="stSidebar"],
+        section[data-testid="stSidebar"] > div {{
+            background-color: #18181B !important;
+        }}
     }}
 </style>
 """,
