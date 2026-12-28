@@ -44,7 +44,7 @@ LOGO_PATH = get_logo_path()
 LOGO_DATA_URI = get_logo_base64(LOGO_PATH)
 
 # ---------------------------------------------------------
-# Page Configuration & Enterprise SaaS Styling (Force Light Mode + Pyidaungsu)
+# Page Configuration & Enterprise SaaS Styling (Force Light Mode)
 # ---------------------------------------------------------
 st.set_page_config(
     page_title="Genius Truck Portal — Cloud Enterprise Fleet System",
@@ -55,26 +55,10 @@ st.set_page_config(
 
 st.markdown("""
 <style>
-    @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Myanmar:wght@400;500;600;700;800&display=swap');
-
-    /* Global Font: Pyidaungsu for Myanmar + clean fallback */
-    html, body, [class*="css"], .stApp, p, span, div, label, input, textarea, button, td, th {
-        font-family: "Pyidaungsu", "Noto Sans Myanmar", "Inter", -apple-system, BlinkMacSystemFont, sans-serif !important;
-    }
-
-    /* Hide Streamlit Default Chrome (Share, Star, GitHub, Manage App, Footer) */
-    #MainMenu, footer, [data-testid="stToolbar"], [data-testid="stStatusWidget"], [data-testid="stDecoration"] {
-        visibility: hidden !important;
-        display: none !important;
-    }
-    [data-testid="stHeader"] {
-        background: transparent !important;
-        height: 0.5rem !important;
-    }
-
     /* Force Light Mode for Main Area regardless of OS/Browser Dark Mode */
     .stApp,
-    [data-testid="stAppViewContainer"] {
+    [data-testid="stAppViewContainer"],
+    [data-testid="stHeader"] {
         background-color: #F8FAFC !important;
         color: #0F172A !important;
     }
@@ -112,25 +96,18 @@ st.markdown("""
         border-radius: 9px !important;
     }
 
-    /* =========================================================
-       SEMANTIC BUTTON COLOR SYSTEM (PRO ENTERPRISE)
-       ========================================================= */
-    .main button {
-        border-radius: 8px !important;
-        font-weight: 600 !important;
-        transition: all 0.18s ease !important;
-    }
-    .main button:hover {
-        filter: brightness(0.93) !important;
-        transform: translateY(-1px) !important;
-    }
-
-    /* Default Form Submit & Download Buttons (Royal Blue) */
+    /* Primary & Form Submit Buttons in Main Area */
     .main div[data-testid="stFormSubmitButton"] > button,
     .main div[data-testid="stDownloadButton"] > button {
         background-color: #2563EB !important;
         color: #FFFFFF !important;
         border: none !important;
+        border-radius: 8px !important;
+        font-weight: 600 !important;
+    }
+    .main div[data-testid="stFormSubmitButton"] > button:hover,
+    .main div[data-testid="stDownloadButton"] > button:hover {
+        background-color: #1D4ED8 !important;
     }
     .main div[data-testid="stFormSubmitButton"] > button p,
     .main div[data-testid="stDownloadButton"] > button p {
@@ -143,6 +120,8 @@ st.markdown("""
         background-color: #FFFFFF !important;
         color: #0F172A !important;
         border: 1px solid #CBD5E1 !important;
+        border-radius: 8px !important;
+        font-weight: 600 !important;
     }
     .main div[data-testid="stButton"] > button:hover {
         background-color: #F8FAFC !important;
@@ -151,62 +130,6 @@ st.markdown("""
     .main div[data-testid="stButton"] > button p {
         color: #0F172A !important;
         font-weight: 600 !important;
-    }
-
-    /* 1. Save / Add New (Royal Blue #2563EB) */
-    div[class*="st-key-save_"] button,
-    div[class*="st-key-add_"] button,
-    div[class*="st-key-btn_pdf_"] button,
-    div[class*="st-key-dl_pdf_"] button {
-        background-color: #2563EB !important;
-        color: #FFFFFF !important;
-        border: none !important;
-        box-shadow: 0 2px 4px rgba(37, 99, 235, 0.2) !important;
-    }
-    div[class*="st-key-save_"] button p,
-    div[class*="st-key-add_"] button p,
-    div[class*="st-key-btn_pdf_"] button p,
-    div[class*="st-key-dl_pdf_"] button p {
-        color: #FFFFFF !important;
-    }
-
-    /* 2. Update & Sync / Excel Download (Emerald Green #059669) */
-    div[class*="st-key-sync_"] button,
-    div[class*="st-key-dl_xlsx_"] button {
-        background-color: #059669 !important;
-        color: #FFFFFF !important;
-        border: none !important;
-        box-shadow: 0 2px 4px rgba(5, 150, 105, 0.2) !important;
-    }
-    div[class*="st-key-sync_"] button p,
-    div[class*="st-key-dl_xlsx_"] button p {
-        color: #FFFFFF !important;
-    }
-
-    /* 3. Update Only: Route / Expense / Trip Line (Amber Orange #D97706) */
-    div[class*="st-key-update_"] button {
-        background-color: #D97706 !important;
-        color: #FFFFFF !important;
-        border: none !important;
-        box-shadow: 0 2px 4px rgba(217, 119, 6, 0.2) !important;
-    }
-    div[class*="st-key-update_"] button p {
-        color: #FFFFFF !important;
-    }
-
-    /* 4. Delete / Danger Action (Soft Red #FEF2F2 / #DC2626) */
-    div[class*="st-key-delete_"] button {
-        background-color: #FEF2F2 !important;
-        color: #DC2626 !important;
-        border: 1px solid #FCA5A5 !important;
-        box-shadow: none !important;
-    }
-    div[class*="st-key-delete_"] button:hover {
-        background-color: #FEE2E2 !important;
-        border-color: #EF4444 !important;
-    }
-    div[class*="st-key-delete_"] button p {
-        color: #DC2626 !important;
     }
 
     /* Modern Clean Tabs Styling */
@@ -242,7 +165,7 @@ st.markdown("""
         margin: 14px 0 !important;
     }
 
-    /* Sidebar Navigation Radio -> Clean Active Pill Buttons with Left Accent Bar */
+    /* Sidebar Navigation Radio -> Clean Active Pill Buttons */
     section[data-testid="stSidebar"] div[role="radiogroup"] {
         gap: 6px;
     }
@@ -251,7 +174,6 @@ st.markdown("""
         padding: 10px 14px;
         border-radius: 9px;
         border: 1px solid transparent;
-        border-left: 3px solid transparent;
         transition: all 0.15s ease;
         margin-bottom: 2px;
         cursor: pointer;
@@ -261,10 +183,9 @@ st.markdown("""
     }
     section[data-testid="stSidebar"] div[role="radiogroup"] > label[data-checked="true"],
     section[data-testid="stSidebar"] div[role="radiogroup"] > label:has(input:checked) {
-        background-color: rgba(59, 130, 246, 0.15) !important;
-        border-color: rgba(59, 130, 246, 0.25) !important;
-        border-left: 3px solid #3B82F6 !important;
-        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.25);
+        background-color: #2563EB !important;
+        border-color: #3B82F6 !important;
+        box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
     }
     section[data-testid="stSidebar"] div[role="radiogroup"] > label p {
         font-size: 0.92rem !important;
@@ -305,7 +226,7 @@ st.markdown("""
         border-color: #475569 !important;
     }
 
-    /* Sidebar Section Labels & User Profile Card */
+    /* Sidebar Section Labels */
     .sidebar-section-lbl {
         font-size: 0.72rem;
         font-weight: 700;
@@ -314,39 +235,35 @@ st.markdown("""
         color: #64748B;
         margin-bottom: 8px;
     }
-    .sidebar-user-card {
+    .sidebar-user-row {
         display: flex;
         align-items: center;
-        gap: 10px;
+        gap: 6px;
+        font-size: 0.80rem;
+        color: #94A3B8;
+        margin-top: 2px;
+    }
+    .sidebar-user-badge {
         background-color: #1E293B;
+        color: #E2E8F0;
         border: 1px solid #334155;
-        border-radius: 10px;
-        padding: 10px 12px;
-        margin-top: 8px;
+        padding: 1px 7px;
+        border-radius: 5px;
+        font-family: monospace;
+        font-size: 0.76rem;
     }
-    .sidebar-user-avatar {
-        width: 34px;
-        height: 34px;
-        border-radius: 50%;
-        background-color: #2563EB;
-        color: #FFFFFF;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-weight: 700;
-        font-size: 0.85rem;
-        flex-shrink: 0;
-        position: relative;
-    }
-    .sidebar-live-dot-abs {
-        position: absolute;
-        bottom: 0px;
-        right: 0px;
-        width: 9px;
-        height: 9px;
+    .sidebar-live-dot {
+        display: inline-block;
+        width: 7px;
+        height: 7px;
         border-radius: 50%;
         background-color: #10B981;
-        border: 1.5px solid #1E293B;
+        box-shadow: 0 0 6px #10B981;
+        margin: 0 2px 0 4px;
+    }
+    .sidebar-live-text {
+        color: #10B981;
+        font-weight: 600;
     }
 
     /* Sidebar Buttons */
@@ -421,7 +338,7 @@ st.markdown("""
         margin-bottom: 6px;
     }
     .kpi-value {
-        font-size: 1.45rem;
+        font-size: 1.50rem;
         font-weight: 800;
         color: #0F172A;
         font-variant-numeric: tabular-nums;
@@ -541,6 +458,7 @@ def check_authentication():
     }
     users_dict = dict(st.secrets.get("users", default_users))
 
+    # Strict 380px single centered card layout
     st.markdown("""
     <style>
         header[data-testid="stHeader"] {
@@ -1202,6 +1120,7 @@ def export_full_json_backup():
         release_conn(conn)
 
 
+# Initialize Cloud Database Tables
 init_db()
 
 
@@ -1923,7 +1842,7 @@ def convert_excel_bytes_to_pdf(xlsx_bytes, base_filename):
 
 
 # ---------------------------------------------------------
-# Sidebar Navigation & Context Selectors (Role-Based + Profile Card)
+# Sidebar Navigation & Context Selectors (Role-Based + Logo)
 # ---------------------------------------------------------
 vehicles_df = load_vehicles_df()
 routes_df = load_routes_df()
@@ -1932,7 +1851,6 @@ exp_presets_df = load_expense_presets_df()
 current_user = st.session_state["authenticated_user"]
 is_admin = (current_user == "admin")
 role_badge = "ADMIN" if is_admin else "STAFF"
-user_initial = current_user[0].upper() if current_user else "U"
 
 with st.sidebar:
     if LOGO_DATA_URI:
@@ -1946,15 +1864,12 @@ with st.sidebar:
         st.markdown("## **Genius Truck Portal**")
 
     st.markdown(f"""
-    <div class="sidebar-user-card">
-        <div class="sidebar-user-avatar">
-            {user_initial}
-            <div class="sidebar-live-dot-abs"></div>
-        </div>
-        <div style="overflow:hidden;">
-            <div style="font-size:0.88rem; font-weight:700; color:#F8FAFC; line-height:1.2;">{current_user} <span style="font-size:0.72rem; color:#94A3B8; font-weight:600;">({role_badge})</span></div>
-            <div style="font-size:0.74rem; color:#10B981; font-weight:600; margin-top:2px;">● Cloud DB • Online</div>
-        </div>
+    <div class="sidebar-user-row">
+        <span>User:</span>
+        <span class="sidebar-user-badge">{current_user}</span>
+        <span>({role_badge}) •</span>
+        <span class="sidebar-live-dot"></span>
+        <span class="sidebar-live-text">Cloud DB</span>
     </div>
     """, unsafe_allow_html=True)
 
@@ -2070,6 +1985,7 @@ def get_fleet_summary_df(m_yr):
 # PAGE 1: EXECUTIVE DASHBOARD (ADMIN ONLY — SVG SaaS UI)
 # =========================================================
 if nav_page == "Executive Dashboard" and is_admin:
+    # Top Header Card with Blue Gradient Bar-Chart SVG Icon & Billing Period Badge
     st.markdown(f"""
     <div style="display:flex; align-items:center; justify-content:space-between; background:#FFFFFF; border:1px solid #E2E8F0; border-radius:12px; padding:16px 22px; margin-bottom:18px; box-shadow:0 2px 6px rgba(15,23,42,0.03);">
         <div style="display:flex; align-items:center; gap:14px;">
@@ -2104,6 +2020,7 @@ if nav_page == "Executive Dashboard" and is_admin:
     tot_net = float(df_sum["Owner Net Balance"].sum()) if not df_sum.empty else 0.0
     overall_margin = (tot_net / tot_gross * 100) if tot_gross > 0 else 0.0
 
+    # 4 Crisp KPI Cards with Rounded-Square SVG Line Icon Badges
     k1, k2, k3, k4 = st.columns(4)
     with k1:
         st.markdown(f"""
@@ -2176,6 +2093,7 @@ if nav_page == "Executive Dashboard" and is_admin:
         </div>
         """, unsafe_allow_html=True)
 
+    # Two Side-by-Side White Chart Cards
     ch1, ch2 = st.columns([1.45, 1])
     with ch1:
         with st.container(border=True):
@@ -2206,13 +2124,13 @@ if nav_page == "Executive Dashboard" and is_admin:
                 fig_pie.update_layout(
                     height=310, margin=dict(l=10, r=10, t=10, b=10),
                     paper_bgcolor="rgba(0,0,0,0)",
-                    legend=dict(orientation="h", yanchor="bottom", y=-0.15, xanchor="center", x=0.5),
-                    annotations=[dict(text=f"<b>{tot_cost/1e6:.2f}M</b><br><span style='font-size:11px;color:#64748B'>MMK</span>", x=0.5, y=0.5, font_size=18, showarrow=False)]
+                    legend=dict(orientation="h", yanchor="bottom", y=-0.15, xanchor="center", x=0.5)
                 )
                 st.plotly_chart(fig_pie, use_container_width=True)
             else:
                 st.info("ကုန်ကျစရိတ် အချက်အလက် မရှိသေးပါ။")
 
+    # Full-Width Fleet Summary Matrix Card with Comma-Formatted Numbers
     st.markdown("<div style='height:8px;'></div>", unsafe_allow_html=True)
     with st.container(border=True):
         st.markdown('<div class="section-header">ယာဉ်အားလုံး လစဉ်စာရင်းချုပ်ဇယား (Fleet Summary Matrix)</div>', unsafe_allow_html=True)
@@ -2306,16 +2224,15 @@ elif nav_page == "Daily Operations":
             q_comm = qb1.number_input("Driver Comm.", min_value=0, step=5000, value=preset_comm)
             q_rem = qb2.text_input("Remark", placeholder="ဥပမာ - ညအိပ်စောင့်၊ ဂိတ်ကြေး...")
 
-            with st.container(key="save_quick_trip"):
-                if st.form_submit_button("Add Trip & Save to Cloud", use_container_width=True):
-                    insert_single_trip(month_year, selected_vehicle, driver_input, {
-                        "Date": q_date, "Status": q_status, "Route (Warehouse)": q_route,
-                        "Base Rate": q_base, "Fuel Extra": q_fuel, "Empty": q_emp,
-                        "Empty Night": q_emp_n, "Night Over": q_night, "Day Over": q_day,
-                        "Diesel": q_diesel, "Driver Comm.": q_comm, "Remark": q_rem
-                    })
-                    st.toast("ခရီးစဉ်အသစ်ကို Cloud Database ထဲသို့ သိမ်းဆည်းပြီးပါပြီ!")
-                    st.rerun()
+            if st.form_submit_button("Add Trip & Save to Cloud", use_container_width=True):
+                insert_single_trip(month_year, selected_vehicle, driver_input, {
+                    "Date": q_date, "Status": q_status, "Route (Warehouse)": q_route,
+                    "Base Rate": q_base, "Fuel Extra": q_fuel, "Empty": q_emp,
+                    "Empty Night": q_emp_n, "Night Over": q_night, "Day Over": q_day,
+                    "Diesel": q_diesel, "Driver Comm.": q_comm, "Remark": q_rem
+                })
+                st.toast("ခရီးစဉ်အသစ်ကို Cloud Database ထဲသို့ သိမ်းဆည်းပြီးပါပြီ!")
+                st.rerun()
 
     db_trips = load_trips_df(month_year, selected_vehicle).drop(columns=["Month/Year", "Vehicle No.", "Driver Name"], errors="ignore")
     if db_trips.empty:
@@ -2395,12 +2312,8 @@ elif nav_page == "Daily Operations":
                     ed_rem = eb2.text_input("Remark", value=str(sel_row.get("Remark", "") or ""))
 
                     btn_c1, btn_c2 = st.columns([3, 1])
-                    with btn_c1:
-                        with st.container(key="update_trip_line"):
-                            update_btn = st.form_submit_button("Update Selected Line", use_container_width=True)
-                    with btn_c2:
-                        with st.container(key="delete_trip_line"):
-                            delete_btn = st.form_submit_button("Delete Line", use_container_width=True)
+                    update_btn = btn_c1.form_submit_button("Update Selected Line", use_container_width=True)
+                    delete_btn = btn_c2.form_submit_button("Delete Line", use_container_width=True)
 
                     if update_btn:
                         updated_df = edited_t.copy()
@@ -2445,14 +2358,13 @@ elif nav_page == "Daily Operations":
             e_voucher = eb1.text_input("Voucher No.", placeholder="ဥပမာ - V-001")
             e_amount = eb2.number_input("Amount (MMK)", min_value=0, step=1000, value=preset_amt)
 
-            with st.container(key="add_quick_expense"):
-                if st.form_submit_button("Add Expense & Save to Cloud", use_container_width=True):
-                    insert_single_expense(month_year, selected_vehicle, {
-                        "Date": e_date, "Category": e_cat, "Description": e_desc,
-                        "Voucher No.": e_voucher, "Amount": e_amount
-                    })
-                    st.toast("ကားပြင်စရိတ် / ဘောက်ချာအသစ်ကို သိမ်းဆည်းပြီးပါပြီ!")
-                    st.rerun()
+            if st.form_submit_button("Add Expense & Save to Cloud", use_container_width=True):
+                insert_single_expense(month_year, selected_vehicle, {
+                    "Date": e_date, "Category": e_cat, "Description": e_desc,
+                    "Voucher No.": e_voucher, "Amount": e_amount
+                })
+                st.toast("ကားပြင်စရိတ် / ဘောက်ချာအသစ်ကို သိမ်းဆည်းပြီးပါပြီ!")
+                st.rerun()
 
     col_exp, col_fin = st.columns([1.45, 1])
     with col_exp:
@@ -2512,12 +2424,8 @@ elif nav_page == "Daily Operations":
                         xe_amt = xb2.number_input("Amount (MMK)", min_value=0, step=1000, value=safe_int(sel_erow.get("Amount", 0), 0))
 
                         u_eb1, u_eb2 = st.columns([3, 1])
-                        with u_eb1:
-                            with st.container(key="update_voucher"):
-                                up_ebtn = st.form_submit_button("Update Voucher", use_container_width=True)
-                        with u_eb2:
-                            with st.container(key="delete_voucher"):
-                                del_ebtn = st.form_submit_button("Delete", use_container_width=True)
+                        up_ebtn = u_eb1.form_submit_button("Update Voucher", use_container_width=True)
+                        del_ebtn = u_eb2.form_submit_button("Delete", use_container_width=True)
 
                         if up_ebtn:
                             up_edf = edited_e.copy()
@@ -2700,30 +2608,29 @@ elif nav_page == "Fleet & Rate Master" and is_admin:
                     nv_own = vc3.text_input("Owner Name", value="Ko Shein Mon")
                     nv_drv = vc4.text_input("Default Driver")
                     nv_sal = vc5.number_input("Basic Salary (MMK)", min_value=0, step=10000, value=200000)
-                    with st.container(key="save_new_vehicle"):
-                        if st.form_submit_button("Save New Vehicle", use_container_width=True):
-                            if nv_no.strip():
-                                conn = get_conn()
-                                try:
-                                    cur = conn.cursor()
-                                    cur.execute("""
-                                        INSERT INTO vehicles (vehicle_no, vehicle_type, owner_name, default_driver, basic_salary)
-                                        VALUES (%s, %s, %s, %s, %s)
-                                        ON CONFLICT (vehicle_no) DO UPDATE SET
-                                            vehicle_type = EXCLUDED.vehicle_type,
-                                            owner_name = EXCLUDED.owner_name,
-                                            default_driver = EXCLUDED.default_driver,
-                                            basic_salary = EXCLUDED.basic_salary
-                                    """, (nv_no.strip(), nv_type.strip(), nv_own.strip(), nv_drv.strip(), int(nv_sal)))
-                                    conn.commit()
-                                    cur.close()
-                                except Exception:
-                                    conn.rollback()
-                                    raise
-                                finally:
-                                    release_conn(conn)
-                                st.toast(f"ယာဉ်အမှတ် {nv_no.strip()} ထည့်သွင်းပြီးပါပြီ!")
-                                st.rerun()
+                    if st.form_submit_button("Save New Vehicle", use_container_width=True):
+                        if nv_no.strip():
+                            conn = get_conn()
+                            try:
+                                cur = conn.cursor()
+                                cur.execute("""
+                                    INSERT INTO vehicles (vehicle_no, vehicle_type, owner_name, default_driver, basic_salary)
+                                    VALUES (%s, %s, %s, %s, %s)
+                                    ON CONFLICT (vehicle_no) DO UPDATE SET
+                                        vehicle_type = EXCLUDED.vehicle_type,
+                                        owner_name = EXCLUDED.owner_name,
+                                        default_driver = EXCLUDED.default_driver,
+                                        basic_salary = EXCLUDED.basic_salary
+                                """, (nv_no.strip(), nv_type.strip(), nv_own.strip(), nv_drv.strip(), int(nv_sal)))
+                                conn.commit()
+                                cur.close()
+                            except Exception:
+                                conn.rollback()
+                                raise
+                            finally:
+                                release_conn(conn)
+                            st.toast(f"ယာဉ်အမှတ် {nv_no.strip()} ထည့်သွင်းပြီးပါပြီ!")
+                            st.rerun()
 
             if veh_search.strip():
                 q_v = veh_search.strip().lower()
@@ -2788,12 +2695,8 @@ elif nav_page == "Fleet & Rate Master" and is_admin:
                         ev_drv = ev4.text_input("Default Driver", value=str(v_sel_row["Default Driver"] or ""))
                         ev_sal = ev5.number_input("Basic Salary (MMK)", min_value=0, step=10000, value=safe_int(v_sel_row["Basic Salary"], 200000))
                         vb1, vb2 = st.columns([3, 1])
-                        with vb1:
-                            with st.container(key="sync_salary"):
-                                up_v = st.form_submit_button("Update & Sync Salary Immediately", use_container_width=True)
-                        with vb2:
-                            with st.container(key="delete_vehicle"):
-                                del_v = st.form_submit_button("Delete", use_container_width=True)
+                        up_v = vb1.form_submit_button("Update & Sync Salary Immediately", use_container_width=True)
+                        del_v = vb2.form_submit_button("Delete", use_container_width=True)
                         if up_v:
                             up_vdf = vehicles_df.copy()
                             up_vdf.iloc[sel_v_idx] = {"Vehicle No.": ev_no, "Vehicle Type": ev_type, "Owner Name": ev_own, "Default Driver": ev_drv, "Basic Salary": ev_sal}
@@ -2821,29 +2724,28 @@ elif nav_page == "Fleet & Rate Master" and is_admin:
                     nr_base = rc1.number_input("Base Rate", min_value=0, step=5000, value=180000)
                     nr_fuel = rc2.number_input("Fuel Extra", min_value=0, step=5000, value=30000)
                     nr_comm = rc3.number_input("Driver Comm.", min_value=0, step=1000, value=15000)
-                    with st.container(key="add_route"):
-                        if st.form_submit_button("Add Route to Rate Card", use_container_width=True):
-                            if nr_name.strip():
-                                conn = get_conn()
-                                try:
-                                    cur = conn.cursor()
-                                    cur.execute("""
-                                        INSERT INTO routes_master (route_name, base_rate, fuel_extra, driver_comm)
-                                        VALUES (%s, %s, %s, %s)
-                                        ON CONFLICT (route_name) DO UPDATE SET
-                                            base_rate = EXCLUDED.base_rate,
-                                            fuel_extra = EXCLUDED.fuel_extra,
-                                            driver_comm = EXCLUDED.driver_comm
-                                    """, (nr_name.strip(), float(nr_base), float(nr_fuel), float(nr_comm)))
-                                    conn.commit()
-                                    cur.close()
-                                except Exception:
-                                    conn.rollback()
-                                    raise
-                                finally:
-                                    release_conn(conn)
-                                st.toast("လမ်းကြောင်းအသစ် ထည့်သွင်းပြီးပါပြီ!")
-                                st.rerun()
+                    if st.form_submit_button("Add Route to Rate Card", use_container_width=True):
+                        if nr_name.strip():
+                            conn = get_conn()
+                            try:
+                                cur = conn.cursor()
+                                cur.execute("""
+                                    INSERT INTO routes_master (route_name, base_rate, fuel_extra, driver_comm)
+                                    VALUES (%s, %s, %s, %s)
+                                    ON CONFLICT (route_name) DO UPDATE SET
+                                        base_rate = EXCLUDED.base_rate,
+                                        fuel_extra = EXCLUDED.fuel_extra,
+                                        driver_comm = EXCLUDED.driver_comm
+                                """, (nr_name.strip(), float(nr_base), float(nr_fuel), float(nr_comm)))
+                                conn.commit()
+                                cur.close()
+                            except Exception:
+                                conn.rollback()
+                                raise
+                            finally:
+                                release_conn(conn)
+                            st.toast("လမ်းကြောင်းအသစ် ထည့်သွင်းပြီးပါပြီ!")
+                            st.rerun()
 
             if route_search.strip():
                 q_r = route_search.strip().lower()
@@ -2902,12 +2804,8 @@ elif nav_page == "Fleet & Rate Master" and is_admin:
                         er_fuel = erc2.number_input("Fuel Extra", min_value=0, step=5000, value=safe_int(r_sel_row["Fuel Extra"], 0))
                         er_comm = erc3.number_input("Driver Comm.", min_value=0, step=1000, value=safe_int(r_sel_row["Driver Comm."], 0))
                         rb1, rb2 = st.columns([3, 1])
-                        with rb1:
-                            with st.container(key="update_route"):
-                                up_r = st.form_submit_button("Update Route Rate Immediately", use_container_width=True)
-                        with rb2:
-                            with st.container(key="delete_route"):
-                                del_r = st.form_submit_button("Delete", use_container_width=True)
+                        up_r = rb1.form_submit_button("Update Route Rate Immediately", use_container_width=True)
+                        del_r = rb2.form_submit_button("Delete", use_container_width=True)
                         if up_r and er_name.strip():
                             up_rdf = routes_df.copy()
                             up_rdf.iloc[sel_r_idx] = {"Route Name": er_name.strip(), "Base Rate": er_base, "Fuel Extra": er_fuel, "Driver Comm.": er_comm}
@@ -2936,29 +2834,28 @@ elif nav_page == "Fleet & Rate Master" and is_admin:
                     ep3, ep4 = st.columns([2, 1])
                     nep_desc = ep3.text_input("Default Description (ဘောက်ချာတွင် ပေါ်မည့်စာသား)")
                     nep_amt = ep4.number_input("Default Amount (MMK)", min_value=0, step=5000, value=50000)
-                    with st.container(key="add_expense_preset"):
-                        if st.form_submit_button("Add Expense Preset", use_container_width=True):
-                            if nep_name.strip():
-                                conn = get_conn()
-                                try:
-                                    cur = conn.cursor()
-                                    cur.execute("""
-                                        INSERT INTO expense_presets (preset_name, category, description, default_amount)
-                                        VALUES (%s, %s, %s, %s)
-                                        ON CONFLICT (preset_name) DO UPDATE SET
-                                            category = EXCLUDED.category,
-                                            description = EXCLUDED.description,
-                                            default_amount = EXCLUDED.default_amount
-                                    """, (nep_name.strip(), nep_cat, nep_desc.strip() or nep_name.strip(), float(nep_amt)))
-                                    conn.commit()
-                                    cur.close()
-                                except Exception:
-                                    conn.rollback()
-                                    raise
-                                finally:
-                                    release_conn(conn)
-                                st.toast("ကားပြင်စရိတ် Preset အသစ် ထည့်သွင်းပြီးပါပြီ!")
-                                st.rerun()
+                    if st.form_submit_button("Add Expense Preset", use_container_width=True):
+                        if nep_name.strip():
+                            conn = get_conn()
+                            try:
+                                cur = conn.cursor()
+                                cur.execute("""
+                                    INSERT INTO expense_presets (preset_name, category, description, default_amount)
+                                    VALUES (%s, %s, %s, %s)
+                                    ON CONFLICT (preset_name) DO UPDATE SET
+                                        category = EXCLUDED.category,
+                                        description = EXCLUDED.description,
+                                        default_amount = EXCLUDED.default_amount
+                                """, (nep_name.strip(), nep_cat, nep_desc.strip() or nep_name.strip(), float(nep_amt)))
+                                conn.commit()
+                                cur.close()
+                            except Exception:
+                                conn.rollback()
+                                raise
+                            finally:
+                                release_conn(conn)
+                            st.toast("ကားပြင်စရိတ် Preset အသစ် ထည့်သွင်းပြီးပါပြီ!")
+                            st.rerun()
 
             if exp_search.strip():
                 q_e = exp_search.strip().lower()
@@ -3022,12 +2919,8 @@ elif nav_page == "Fleet & Rate Master" and is_admin:
                         eep_desc = eep3.text_input("Default Description", value=str(ep_sel_row["Description"] or ""))
                         eep_amt = eep4.number_input("Default Amount (MMK)", min_value=0, step=1000, value=safe_int(ep_sel_row["Default Amount"], 0))
                         epb1, epb2 = st.columns([3, 1])
-                        with epb1:
-                            with st.container(key="update_expense_preset"):
-                                up_ep = st.form_submit_button("Update Expense Preset Immediately", use_container_width=True)
-                        with epb2:
-                            with st.container(key="delete_expense_preset"):
-                                del_ep = st.form_submit_button("Delete", use_container_width=True)
+                        up_ep = epb1.form_submit_button("Update Expense Preset Immediately", use_container_width=True)
+                        del_ep = epb2.form_submit_button("Delete", use_container_width=True)
                         if up_ep and eep_name.strip():
                             up_epdf = exp_presets_df.copy()
                             up_epdf.iloc[sel_ep_idx] = {"Preset Name": eep_name.strip(), "Category": eep_cat, "Description": eep_desc.strip(), "Default Amount": eep_amt}
@@ -3096,7 +2989,6 @@ elif nav_page == "Reports & Export":
                 data=trip_only_xlsx,
                 file_name=f"{trip_only_name}.xlsx",
                 mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                key="dl_xlsx_trip_only",
                 use_container_width=True
             )
             if st.button("Generate PDF", key="btn_pdf_trip_only", use_container_width=True):
@@ -3148,7 +3040,6 @@ elif nav_page == "Reports & Export":
                 data=ps_only_xlsx,
                 file_name=f"{ps_name}.xlsx",
                 mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                key="dl_xlsx_ps_only",
                 use_container_width=True
             )
             if st.button("Generate PDF", key="btn_pdf_ps_only", use_container_width=True):
@@ -3189,7 +3080,6 @@ elif nav_page == "Reports & Export":
                 data=comb_xlsx,
                 file_name=f"{comb_name}.xlsx",
                 mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                key="dl_xlsx_comb",
                 use_container_width=True
             )
             if st.button("Generate PDF", key="btn_pdf_comb", use_container_width=True):
@@ -3234,7 +3124,6 @@ elif nav_page == "Reports & Export":
                     data=fleet_xlsx,
                     file_name=f"{fleet_name}.xlsx",
                     mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    key="dl_xlsx_all_fleet",
                     use_container_width=True
                 )
             with mc_b2:
