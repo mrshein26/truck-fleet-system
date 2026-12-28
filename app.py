@@ -119,7 +119,8 @@ st.markdown("""
         background-color: #FFFFFF !important;
         border: 1px solid #E2E8F0 !important;
         border-radius: 10px !important;
-        margin-bottom: 12px !important;
+        margin-bottom: 14px !important;
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03) !important;
     }
     [data-testid="stExpander"] summary,
     [data-testid="stExpander"] summary p {
@@ -266,44 +267,54 @@ st.markdown("""
         margin: 14px 0 !important;
     }
 
-    /* Sidebar Navigation Radio -> Clean Active Pill Buttons */
+    /* Sidebar Navigation Radio -> Hide Radio Circle & Full Active Pill */
     section[data-testid="stSidebar"] div[role="radiogroup"] {
         gap: 6px;
+        display: flex;
+        flex-direction: column;
     }
     section[data-testid="stSidebar"] div[role="radiogroup"] > label {
-        background-color: transparent;
-        padding: 10px 14px;
-        border-radius: 9px;
-        border: 1px solid transparent;
-        transition: all 0.15s ease;
-        margin-bottom: 2px;
-        cursor: pointer;
+        background-color: transparent !important;
+        padding: 10px 14px !important;
+        border-radius: 9px !important;
+        border: 1px solid transparent !important;
+        transition: all 0.15s ease !important;
+        margin-bottom: 2px !important;
+        cursor: pointer !important;
+        display: flex !important;
+        align-items: center !important;
     }
     section[data-testid="stSidebar"] div[role="radiogroup"] > label:hover {
-        background-color: #1E293B;
+        background-color: #1E293B !important;
     }
     section[data-testid="stSidebar"] div[role="radiogroup"] > label[data-checked="true"],
     section[data-testid="stSidebar"] div[role="radiogroup"] > label:has(input:checked) {
         background-color: #2563EB !important;
         border-color: #3B82F6 !important;
-        box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
+        box-shadow: 0 4px 12px rgba(37, 99, 235, 0.30) !important;
     }
     section[data-testid="stSidebar"] div[role="radiogroup"] > label p {
         font-size: 0.92rem !important;
         font-weight: 500 !important;
         color: #CBD5E1 !important;
+        margin: 0 !important;
     }
     section[data-testid="stSidebar"] div[role="radiogroup"] > label[data-checked="true"] p,
     section[data-testid="stSidebar"] div[role="radiogroup"] > label:has(input:checked) p {
         color: #FFFFFF !important;
         font-weight: 600 !important;
     }
-    /* Hide default radio circle */
-    section[data-testid="stSidebar"] div[role="radiogroup"] > label > div:first-child {
+    /* Force hide default radio circles completely across all Streamlit versions */
+    section[data-testid="stSidebar"] div[role="radiogroup"] > label > div:first-child,
+    section[data-testid="stSidebar"] div[role="radiogroup"] input[type="radio"] {
         display: none !important;
+        width: 0 !important;
+        height: 0 !important;
+        opacity: 0 !important;
+        position: absolute !important;
     }
 
-    /* Dark Slate Dropdowns in Sidebar */
+    /* Uniform Dark Slate Dropdowns & Arrows in Sidebar */
     section[data-testid="stSidebar"] input {
         color: #F8FAFC !important;
         background-color: #1E293B !important;
@@ -317,10 +328,15 @@ st.markdown("""
         border: 1px solid #334155 !important;
         border-radius: 8px !important;
     }
+    section[data-testid="stSidebar"] div[data-baseweb="select"] > div > div {
+        background-color: #1E293B !important;
+    }
     section[data-testid="stSidebar"] div[data-baseweb="select"] span,
-    section[data-testid="stSidebar"] div[data-baseweb="select"] svg {
+    section[data-testid="stSidebar"] div[data-baseweb="select"] svg,
+    section[data-testid="stSidebar"] div[data-baseweb="select"] button {
         color: #F8FAFC !important;
         fill: #94A3B8 !important;
+        background-color: transparent !important;
         font-weight: 500 !important;
     }
     section[data-testid="stSidebar"] div[data-baseweb="select"] > div:hover {
@@ -364,12 +380,12 @@ st.markdown("""
     }
     .sidebar-live-dot {
         display: inline-block;
-        width: 7px;
-        height: 7px;
+        width: 8px;
+        height: 8px;
         border-radius: 50%;
         background-color: #10B981;
         box-shadow: 0 0 6px #10B981;
-        margin: 0 2px 0 4px;
+        margin: 0 3px 0 0;
     }
     .sidebar-live-text {
         color: #10B981;
@@ -435,12 +451,12 @@ st.markdown("""
         background: #FFFFFF;
         border: 1px solid #E2E8F0;
         border-radius: 12px;
-        padding: 18px 20px;
+        padding: 16px 18px;
         box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
         margin-bottom: 10px;
     }
     .kpi-title {
-        font-size: 0.78rem;
+        font-size: 0.76rem;
         font-weight: 700;
         text-transform: uppercase;
         letter-spacing: 0.04em;
@@ -448,14 +464,14 @@ st.markdown("""
         margin-bottom: 6px;
     }
     .kpi-value {
-        font-size: 1.50rem;
+        font-size: 1.38rem;
         font-weight: 800;
         color: #0F172A;
         font-variant-numeric: tabular-nums;
         line-height: 1.2;
     }
     .kpi-sub {
-        font-size: 0.78rem;
+        font-size: 0.76rem;
         margin-top: 6px;
         font-weight: 500;
     }
@@ -487,6 +503,18 @@ st.markdown("""
         border-radius: 999px;
         font-weight: 600;
     }
+    .ready-pdf-badge {
+        background-color: #DCFCE7;
+        color: #166534;
+        border: 1px solid #86EFAC;
+        border-radius: 7px;
+        padding: 6px 10px;
+        font-size: 0.80rem;
+        font-weight: 700;
+        text-align: center;
+        margin-top: 6px;
+        margin-bottom: 6px;
+    }
     .section-box {
         background: #FFFFFF;
         border: 1px solid #E2E8F0;
@@ -507,7 +535,7 @@ st.markdown("""
         gap: 8px;
     }
 
-    /* Reports & Export Cards (Clean Uniform Height & Badges) */
+    /* Reports & Export Cards (Uniform Height & Badges) */
     .report-num-badge {
         display: inline-block;
         background-color: #EFF6FF;
@@ -532,8 +560,13 @@ st.markdown("""
         font-size: 0.86rem;
         color: #475569;
         line-height: 1.5;
-        min-height: 66px;
+        min-height: 76px;
         margin-bottom: 8px;
+    }
+    .report-card-spacer {
+        min-height: 46px;
+        display: flex;
+        align-items: center;
     }
     .report-divider {
         border: none;
@@ -820,6 +853,15 @@ def safe_int(val, default=0):
     return int(num)
 
 
+def safe_str(val, default=""):
+    if val is None or pd.isna(val):
+        return default
+    s = str(val).strip()
+    if s.lower() in ["nan", "none", "nat"]:
+        return default
+    return s
+
+
 def load_vehicles_df():
     conn = get_conn()
     try:
@@ -837,14 +879,14 @@ def sync_vehicle_master_to_salary_settings(df, target_month_year=None):
     try:
         cur = conn.cursor()
         for _, r in df.iterrows():
-            v_no = str(r.get("Vehicle No.", "")).strip()
-            if v_no and v_no.lower() != "nan":
+            v_no = safe_str(r.get("Vehicle No."))
+            if v_no:
                 if target_month_year:
                     cur.execute(
                         "UPDATE salary_settings SET driver_name = %s, owner_name = %s, basic_salary = %s WHERE vehicle_no = %s AND month_year = %s",
                         (
-                            str(r.get("Default Driver", "")),
-                            str(r.get("Owner Name", "Ko Shein Mon")),
+                            safe_str(r.get("Default Driver")),
+                            safe_str(r.get("Owner Name"), "Ko Shein Mon"),
                             safe_int(r.get("Basic Salary", 200000), 200000),
                             v_no,
                             target_month_year
@@ -866,13 +908,13 @@ def save_vehicles_df(df, active_month_year=None):
         cur.execute("DELETE FROM vehicles")
         rows = []
         for _, r in df.iterrows():
-            v_no = str(r.get("Vehicle No.", "")).strip()
-            if v_no and v_no.lower() != "nan":
+            v_no = safe_str(r.get("Vehicle No."))
+            if v_no:
                 rows.append((
                     v_no,
-                    str(r.get("Vehicle Type", "")),
-                    str(r.get("Owner Name", "Ko Shein Mon")),
-                    str(r.get("Default Driver", "")),
+                    safe_str(r.get("Vehicle Type")),
+                    safe_str(r.get("Owner Name"), "Ko Shein Mon"),
+                    safe_str(r.get("Default Driver")),
                     safe_int(r.get("Basic Salary", 200000), 200000)
                 ))
         if rows:
@@ -911,8 +953,8 @@ def save_routes_df(df):
         cur.execute("DELETE FROM routes_master")
         rows = []
         for _, r in df.iterrows():
-            r_name = str(r.get("Route Name", "")).strip()
-            if r_name and r_name.lower() != "nan":
+            r_name = safe_str(r.get("Route Name"))
+            if r_name:
                 rows.append((
                     r_name,
                     float(pd.to_numeric(r.get("Base Rate", 0), errors="coerce") or 0),
@@ -953,12 +995,12 @@ def save_expense_presets_df(df):
         cur.execute("DELETE FROM expense_presets")
         rows = []
         for _, r in df.iterrows():
-            p_name = str(r.get("Preset Name", "")).strip()
-            if p_name and p_name.lower() != "nan":
+            p_name = safe_str(r.get("Preset Name"))
+            if p_name:
                 rows.append((
                     p_name,
-                    str(r.get("Category", "Repair/Service") or "Repair/Service"),
-                    str(r.get("Description", "") or ""),
+                    safe_str(r.get("Category"), "Repair/Service"),
+                    safe_str(r.get("Description")),
                     float(pd.to_numeric(r.get("Default Amount", 0), errors="coerce") or 0),
                 ))
         if rows:
@@ -986,10 +1028,10 @@ def insert_single_expense(m_yr, veh, exp_dict):
         """, (
             m_yr, veh,
             exp_dict["Date"].strftime("%Y-%m-%d"),
-            exp_dict["Category"],
-            exp_dict["Description"],
-            exp_dict["Voucher No."],
-            float(exp_dict["Amount"])
+            safe_str(exp_dict.get("Category"), "Repair/Service"),
+            safe_str(exp_dict.get("Description")),
+            safe_str(exp_dict.get("Voucher No.")),
+            float(exp_dict.get("Amount") or 0)
         ))
         conn.commit()
         cur.close()
@@ -1022,6 +1064,11 @@ def load_trips_df(m_yr=None, veh=None):
         df = pd.read_sql_query(query, conn, params=params)
         if not df.empty:
             df["Date"] = pd.to_datetime(df["Date"]).dt.date
+            df["Status"] = df["Status"].apply(lambda x: safe_str(x, "Trip"))
+            df["Route (Warehouse)"] = df["Route (Warehouse)"].apply(lambda x: safe_str(x, ""))
+            df["Remark"] = df["Remark"].apply(lambda x: safe_str(x, ""))
+            for num_col in ["Base Rate", "Fuel Extra", "Empty", "Empty Night", "Night Over", "Day Over", "Diesel", "Driver Comm."]:
+                df[num_col] = pd.to_numeric(df[num_col], errors="coerce").fillna(0.0)
         return df
     finally:
         release_conn(conn)
@@ -1040,17 +1087,17 @@ def insert_single_trip(m_yr, veh, driver_name, trip_dict):
         """, (
             m_yr, veh, driver_name,
             trip_dict["Date"].strftime("%Y-%m-%d"),
-            trip_dict["Status"],
-            trip_dict["Route (Warehouse)"],
-            float(trip_dict["Base Rate"]),
-            float(trip_dict["Fuel Extra"]),
-            float(trip_dict["Empty"]),
-            float(trip_dict["Empty Night"]),
-            float(trip_dict["Night Over"]),
-            float(trip_dict["Day Over"]),
-            float(trip_dict["Diesel"]),
-            float(trip_dict["Driver Comm."]),
-            trip_dict["Remark"]
+            safe_str(trip_dict.get("Status"), "Trip"),
+            safe_str(trip_dict.get("Route (Warehouse)")),
+            float(trip_dict.get("Base Rate") or 0),
+            float(trip_dict.get("Fuel Extra") or 0),
+            float(trip_dict.get("Empty") or 0),
+            float(trip_dict.get("Empty Night") or 0),
+            float(trip_dict.get("Night Over") or 0),
+            float(trip_dict.get("Day Over") or 0),
+            float(trip_dict.get("Diesel") or 0),
+            float(trip_dict.get("Driver Comm.") or 0),
+            safe_str(trip_dict.get("Remark"))
         ))
         conn.commit()
         cur.close()
@@ -1069,14 +1116,17 @@ def save_trips_for_vehicle_month(m_yr, veh, driver_name, edited_df):
         rows = []
         for _, r in edited_df.iterrows():
             dt_val = r.get("Date")
-            st_val = str(r.get("Status", "")).strip()
-            if pd.isna(dt_val) and not st_val:
+            st_val = safe_str(r.get("Status"))
+            rt_val = safe_str(r.get("Route (Warehouse)"))
+            rem_val = safe_str(r.get("Remark"))
+            b_val = float(pd.to_numeric(r.get("Base Rate", 0), errors="coerce") or 0)
+            if pd.isna(dt_val) and not st_val and not rt_val and b_val == 0:
                 continue
             dt_str = pd.to_datetime(dt_val).strftime("%Y-%m-%d") if pd.notna(dt_val) else date.today().strftime("%Y-%m-%d")
             rows.append((
                 m_yr, veh, driver_name, dt_str, st_val or "Trip",
-                str(r.get("Route (Warehouse)", "") or ""),
-                float(pd.to_numeric(r.get("Base Rate", 0), errors="coerce") or 0),
+                rt_val,
+                b_val,
                 float(pd.to_numeric(r.get("Fuel Extra", 0), errors="coerce") or 0),
                 float(pd.to_numeric(r.get("Empty", 0), errors="coerce") or 0),
                 float(pd.to_numeric(r.get("Empty Night", 0), errors="coerce") or 0),
@@ -1084,7 +1134,7 @@ def save_trips_for_vehicle_month(m_yr, veh, driver_name, edited_df):
                 float(pd.to_numeric(r.get("Day Over", 0), errors="coerce") or 0),
                 float(pd.to_numeric(r.get("Diesel", 0), errors="coerce") or 0),
                 float(pd.to_numeric(r.get("Driver Comm.", 0), errors="coerce") or 0),
-                str(r.get("Remark", "") or "")
+                rem_val
             ))
         if rows:
             execute_values(cur, """
@@ -1123,6 +1173,12 @@ def load_expenses_df(m_yr=None, veh=None):
         df = pd.read_sql_query(query, conn, params=params)
         if not df.empty:
             df["Date"] = pd.to_datetime(df["Date"]).dt.date
+            df["Category"] = df["Category"].apply(lambda x: safe_str(x, "Repair/Service"))
+            df["Description"] = df["Description"].apply(lambda x: safe_str(x, ""))
+            df["Voucher No."] = df["Voucher No."].apply(lambda x: safe_str(x, ""))
+            df["Amount"] = pd.to_numeric(df["Amount"], errors="coerce").fillna(0.0)
+            # Filter out completely blank ghost rows loaded from DB
+            df = df[~((df["Description"] == "") & (df["Voucher No."] == "") & (df["Amount"] == 0.0))].reset_index(drop=True)
         return df
     finally:
         release_conn(conn)
@@ -1135,19 +1191,16 @@ def save_expenses_for_vehicle_month(m_yr, veh, edited_df):
         cur.execute("DELETE FROM expenses WHERE month_year = %s AND vehicle_no = %s", (m_yr, veh))
         rows = []
         for _, r in edited_df.iterrows():
-            desc = str(r.get("Description", "") or "").strip()
+            desc = safe_str(r.get("Description"))
+            vouch = safe_str(r.get("Voucher No."))
+            cat = safe_str(r.get("Category"), "Repair/Service")
             amt = float(pd.to_numeric(r.get("Amount", 0), errors="coerce") or 0)
-            if not desc and amt == 0:
+            # Skip blank / nan / None rows completely
+            if not desc and not vouch and amt == 0:
                 continue
             dt_val = r.get("Date")
             dt_str = pd.to_datetime(dt_val).strftime("%Y-%m-%d") if pd.notna(dt_val) else date.today().strftime("%Y-%m-%d")
-            rows.append((
-                m_yr, veh, dt_str,
-                str(r.get("Category", "Repair/Service") or "Repair/Service"),
-                desc,
-                str(r.get("Voucher No.", "") or ""),
-                amt
-            ))
+            rows.append((m_yr, veh, dt_str, cat, desc, vouch, amt))
         if rows:
             execute_values(cur, """
                 INSERT INTO expenses (month_year, vehicle_no, exp_date, category, description, voucher_no, amount)
@@ -1174,10 +1227,10 @@ def load_salary_setting(m_yr, veh, default_driver, default_owner, default_sal):
         cur.close()
         if row:
             return {
-                "Driver Name": row[0] if row[0] else default_driver,
-                "Owner Name": row[1] if row[1] else default_owner,
-                "Basic Salary": int(row[2]),
-                "Deductions": int(row[3])
+                "Driver Name": safe_str(row[0], default_driver),
+                "Owner Name": safe_str(row[1], default_owner),
+                "Basic Salary": safe_int(row[2], default_sal),
+                "Deductions": safe_int(row[3], 0)
             }
         return {
             "Driver Name": default_driver,
@@ -1201,7 +1254,7 @@ def save_salary_setting(m_yr, veh, driver_name, owner_name, basic_sal, deduction
                 owner_name = EXCLUDED.owner_name,
                 basic_salary = EXCLUDED.basic_salary,
                 deductions = EXCLUDED.deductions
-        """, (m_yr, veh, driver_name, owner_name, int(basic_sal), int(deductions)))
+        """, (m_yr, veh, safe_str(driver_name), safe_str(owner_name), int(basic_sal), int(deductions)))
         conn.commit()
         cur.close()
     except Exception:
@@ -1950,7 +2003,7 @@ def convert_excel_bytes_to_pdf(xlsx_bytes, base_filename):
 
 
 # ---------------------------------------------------------
-# Sidebar Navigation & Context Selectors (Role-Based + Logo)
+# Sidebar Navigation & Context Selectors (Role-Based + Icons)
 # ---------------------------------------------------------
 vehicles_df = load_vehicles_df()
 routes_df = load_routes_df()
@@ -1959,6 +2012,13 @@ exp_presets_df = load_expense_presets_df()
 current_user = st.session_state["authenticated_user"]
 is_admin = (current_user == "admin")
 role_badge = "ADMIN" if is_admin else "STAFF"
+
+NAV_LABELS = {
+    "Executive Dashboard": "📊  Executive Dashboard",
+    "Daily Operations": "🚛  Daily Operations",
+    "Fleet & Rate Master": "⚙️  Fleet & Rate Master",
+    "Reports & Export": "📄  Reports & Export",
+}
 
 with st.sidebar:
     if LOGO_DATA_URI:
@@ -1975,9 +2035,7 @@ with st.sidebar:
     <div class="sidebar-user-row">
         <span>User:</span>
         <span class="sidebar-user-badge">{current_user}</span>
-        <span>({role_badge}) •</span>
-        <span class="sidebar-live-dot"></span>
-        <span class="sidebar-live-text">Cloud DB</span>
+        <span>({role_badge})</span>
     </div>
     """, unsafe_allow_html=True)
 
@@ -1985,21 +2043,14 @@ with st.sidebar:
     st.markdown('<div class="sidebar-section-lbl">NAVIGATION</div>', unsafe_allow_html=True)
 
     if is_admin:
-        nav_options = [
-            "Executive Dashboard",
-            "Daily Operations",
-            "Fleet & Rate Master",
-            "Reports & Export"
-        ]
+        nav_keys = ["Executive Dashboard", "Daily Operations", "Fleet & Rate Master", "Reports & Export"]
     else:
-        nav_options = [
-            "Daily Operations",
-            "Reports & Export"
-        ]
+        nav_keys = ["Daily Operations", "Reports & Export"]
 
     nav_page = st.radio(
         "NAVIGATION",
-        nav_options,
+        options=nav_keys,
+        format_func=lambda k: NAV_LABELS[k],
         label_visibility="collapsed"
     )
 
@@ -2036,7 +2087,14 @@ with st.sidebar:
     """, unsafe_allow_html=True)
 
     st.divider()
-    st.caption("● Live Connection • Supabase PostgreSQL")
+    st.markdown("""
+    <div style="display:flex; align-items:center; gap:6px; font-size:0.78rem; color:#94A3B8; margin-bottom:10px;">
+        <span class="sidebar-live-dot"></span>
+        <span class="sidebar-live-text">Live Connection</span>
+        <span>• Supabase PostgreSQL</span>
+    </div>
+    """, unsafe_allow_html=True)
+
     if is_admin:
         if st.button("Prepare Cloud JSON Backup", use_container_width=True):
             st.session_state["json_backup_ready"] = export_full_json_backup()
@@ -2262,13 +2320,13 @@ if nav_page == "Executive Dashboard" and is_admin:
 
 
 # =========================================================
-# PAGE 2: DAILY OPERATIONS (ROYAL BLUE / AMBER / SOFT RED)
+# PAGE 2: DAILY OPERATIONS (KPI STRIP + NAN FIX + ROYAL/AMBER/RED)
 # =========================================================
 elif nav_page == "Daily Operations":
     sal_setting = load_salary_setting(month_year, selected_vehicle, default_driver, default_owner, default_sal)
 
     st.markdown(f"""
-    <div style="display:flex; align-items:center; justify-content:space-between; background:#FFFFFF; border:1px solid #E2E8F0; border-radius:12px; padding:14px 20px; margin-bottom:16px; box-shadow:0 2px 6px rgba(15,23,42,0.04);">
+    <div style="display:flex; align-items:center; justify-content:space-between; background:#FFFFFF; border:1px solid #E2E8F0; border-radius:12px; padding:14px 20px; margin-bottom:14px; box-shadow:0 2px 6px rgba(15,23,42,0.04);">
         <div style="display:flex; align-items:center; gap:14px;">
             <div style="background:linear-gradient(135deg, #2563EB, #1D4ED8); width:42px; height:42px; border-radius:10px; display:flex; align-items:center; justify-content:center; color:#FFFFFF; box-shadow:0 4px 10px rgba(37,99,235,0.25);">
                 <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
@@ -2292,6 +2350,10 @@ elif nav_page == "Daily Operations":
     </div>
     """, unsafe_allow_html=True)
 
+    # Pre-load data to render top Summary KPI Strip immediately
+    db_trips_raw = load_trips_df(month_year, selected_vehicle).drop(columns=["Month/Year", "Vehicle No.", "Driver Name"], errors="ignore")
+    db_exp_raw = load_expenses_df(month_year, selected_vehicle).drop(columns=["Month/Year", "Vehicle No."], errors="ignore")
+
     with st.container(border=True):
         m_c1, m_c2, m_c3, m_c4 = st.columns([1.2, 1.2, 1.2, 1])
         with m_c1:
@@ -2302,6 +2364,47 @@ elif nav_page == "Daily Operations":
             b_sal_in = st.number_input("Driver Basic Salary (MMK)", min_value=0, value=int(sal_setting["Basic Salary"]), step=10000, key=f"bs_{selected_vehicle}_{month_year}", disabled=not is_admin)
         with m_c4:
             d_ded_in = st.number_input("Deductions / Fines", min_value=0, value=int(sal_setting["Deductions"]), step=10000, key=f"dd_{selected_vehicle}_{month_year}")
+
+    # Compute KPI strip figures
+    kpi_trips_cnt = int((db_trips_raw["Status"] == "Trip").sum()) if not db_trips_raw.empty else 0
+    kpi_gross = float(db_trips_raw[["Base Rate", "Fuel Extra", "Empty", "Empty Night", "Night Over", "Day Over"]].fillna(0).sum().sum()) if not db_trips_raw.empty else 0.0
+    kpi_dsl = float(db_trips_raw["Diesel"].fillna(0).sum()) if not db_trips_raw.empty else 0.0
+    kpi_comm = float(db_trips_raw["Driver Comm."].fillna(0).sum()) if not db_trips_raw.empty else 0.0
+    kpi_mnt = float(db_exp_raw["Amount"].fillna(0).sum()) if not db_exp_raw.empty else 0.0
+    kpi_tot_exp = kpi_dsl + kpi_mnt
+    kpi_drv_net = kpi_comm + b_sal_in - d_ded_in
+    kpi_own_net = kpi_gross - kpi_dsl - kpi_drv_net - kpi_mnt
+
+    sk1, sk2, sk3, sk4 = st.columns(4)
+    with sk1:
+        st.markdown(f"""
+        <div class="kpi-card">
+            <div class="kpi-title">Gross Income ({kpi_trips_cnt} Trips)</div>
+            <div class="kpi-value">{kpi_gross:,.0f} <span style="font-size:0.8rem;color:#64748B;">MMK</span></div>
+        </div>
+        """, unsafe_allow_html=True)
+    with sk2:
+        st.markdown(f"""
+        <div class="kpi-card">
+            <div class="kpi-title">Total Expenses (Diesel + Maint.)</div>
+            <div class="kpi-value" style="color:#D97706;">{kpi_tot_exp:,.0f} <span style="font-size:0.8rem;color:#64748B;">MMK</span></div>
+        </div>
+        """, unsafe_allow_html=True)
+    with sk3:
+        st.markdown(f"""
+        <div class="kpi-card">
+            <div class="kpi-title">Driver Net Pay</div>
+            <div class="kpi-value" style="color:#2563EB;">{kpi_drv_net:,.0f} <span style="font-size:0.8rem;color:#64748B;">MMK</span></div>
+        </div>
+        """, unsafe_allow_html=True)
+    with sk4:
+        net_clr = "#059669" if kpi_own_net >= 0 else "#DC2626"
+        st.markdown(f"""
+        <div class="kpi-card" style="border-left:4px solid {net_clr};">
+            <div class="kpi-title">Owner Net Balance</div>
+            <div class="kpi-value" style="color:{net_clr};">{kpi_own_net:,.0f} <span style="font-size:0.8rem;color:#64748B;">MMK</span></div>
+        </div>
+        """, unsafe_allow_html=True)
 
     with st.expander("+ Quick Add Trip (ဂိုဒေါင်လမ်းကြောင်း ရွေးရုံဖြင့် နှုန်းထား အလိုအလျောက်ဖြည့်ရန်)", expanded=False):
         route_options = ["Custom Route (ကိုယ်တိုင်ရိုက်ထည့်ရန်)"] + routes_df["Route Name"].tolist()
@@ -2347,12 +2450,12 @@ elif nav_page == "Daily Operations":
                 st.toast("ခရီးစဉ်အသစ်ကို Cloud Database ထဲသို့ သိမ်းဆည်းပြီးပါပြီ!")
                 st.rerun()
 
-    db_trips = load_trips_df(month_year, selected_vehicle).drop(columns=["Month/Year", "Vehicle No.", "Driver Name"], errors="ignore")
+    db_trips = db_trips_raw.copy()
     if db_trips.empty:
         db_trips = pd.DataFrame([{
             "Date": date.today(), "Status": "Trip", "Route (Warehouse)": "",
-            "Base Rate": 0, "Fuel Extra": 0, "Empty": 0, "Empty Night": 0,
-            "Night Over": 0, "Day Over": 0, "Diesel": 0, "Driver Comm.": 0, "Remark": ""
+            "Base Rate": 0.0, "Fuel Extra": 0.0, "Empty": 0.0, "Empty Night": 0.0,
+            "Night Over": 0.0, "Day Over": 0.0, "Diesel": 0.0, "Driver Comm.": 0.0, "Remark": ""
         }])
     db_trips_view = db_trips.copy()
     db_trips_view.insert(0, "Sr. No.", range(1, len(db_trips_view) + 1))
@@ -2396,7 +2499,7 @@ elif nav_page == "Daily Operations":
         if len(edited_t) > 0:
             with st.expander("Edit / Delete Selected Trip Line", expanded=False):
                 trip_row_labels = [
-                    f"Sr. {idx + 1}: {r.get('Date', '')} | {r.get('Status', '')} | {r.get('Route (Warehouse)', '') or '(No Route)'} (Base: {safe_int(r.get('Base Rate', 0), 0):,})"
+                    f"Sr. {idx + 1}: {r.get('Date', '')} | {safe_str(r.get('Status'))} | {safe_str(r.get('Route (Warehouse)')) or '(No Route)'} (Base: {safe_int(r.get('Base Rate', 0), 0):,})"
                     for idx, r in edited_t.iterrows()
                 ]
                 sel_trip_idx = st.selectbox("Select Trip Line to Edit", options=list(range(len(edited_t))), format_func=lambda i: trip_row_labels[i], key=f"sel_edit_trip_{selected_vehicle}_{month_year}")
@@ -2407,9 +2510,9 @@ elif nav_page == "Daily Operations":
                     cur_dt = pd.to_datetime(sel_row.get("Date")).date() if pd.notna(sel_row.get("Date")) else date.today()
                     ed_date = ec1.date_input("Date", value=cur_dt)
                     st_opts = ["Trip", "Maintenance", "Off/Leave"]
-                    cur_st = str(sel_row.get("Status", "Trip"))
+                    cur_st = safe_str(sel_row.get("Status"), "Trip")
                     ed_status = ec2.selectbox("Status", options=st_opts, index=st_opts.index(cur_st) if cur_st in st_opts else 0)
-                    ed_route = ec3.text_input("Route (Warehouse)", value=str(sel_row.get("Route (Warehouse)", "") or ""))
+                    ed_route = ec3.text_input("Route (Warehouse)", value=safe_str(sel_row.get("Route (Warehouse)")))
                     ed_diesel = ec4.number_input("Diesel (MMK)", min_value=0, step=5000, value=safe_int(sel_row.get("Diesel", 0), 0))
 
                     ef1, ef2, ef3, ef4, ef5, ef6 = st.columns(6)
@@ -2422,7 +2525,7 @@ elif nav_page == "Daily Operations":
 
                     eb1, eb2 = st.columns([1, 3])
                     ed_comm = eb1.number_input("Driver Comm.", min_value=0, step=5000, value=safe_int(sel_row.get("Driver Comm.", 0), 0))
-                    ed_rem = eb2.text_input("Remark", value=str(sel_row.get("Remark", "") or ""))
+                    ed_rem = eb2.text_input("Remark", value=safe_str(sel_row.get("Remark")))
 
                     btn_c1, btn_c2 = st.columns([3, 1])
                     with btn_c1:
@@ -2498,10 +2601,10 @@ elif nav_page == "Daily Operations":
                 ကားပြင်စရိတ်နှင့် ဘောက်ချာများ (Maintenance & Vouchers)
             </div>
             """, unsafe_allow_html=True)
-            db_exp = load_expenses_df(month_year, selected_vehicle).drop(columns=["Month/Year", "Vehicle No."], errors="ignore")
+            db_exp = db_exp_raw.copy()
             if db_exp.empty:
                 db_exp = pd.DataFrame([{
-                    "Date": date.today(), "Category": "Repair/Service", "Description": "", "Voucher No.": "", "Amount": 0
+                    "Date": date.today(), "Category": "Repair/Service", "Description": "", "Voucher No.": "", "Amount": 0.0
                 }])
             db_exp_view = db_exp.copy()
             db_exp_view.insert(0, "Sr. No.", range(1, len(db_exp_view) + 1))
@@ -2526,7 +2629,7 @@ elif nav_page == "Daily Operations":
             if len(edited_e) > 0:
                 with st.expander("Edit / Delete Selected Voucher Line", expanded=False):
                     exp_row_labels = [
-                        f"Sr. {idx + 1}: {r.get('Date', '')} | {r.get('Description', '') or '(No Desc)'} ({safe_int(r.get('Amount', 0), 0):,} MMK)"
+                        f"Sr. {idx + 1}: {r.get('Date', '')} | {safe_str(r.get('Description')) or '(No Desc)'} ({safe_int(r.get('Amount', 0), 0):,} MMK)"
                         for idx, r in edited_e.iterrows()
                     ]
                     sel_exp_idx = st.selectbox("Select Voucher Line", options=list(range(len(edited_e))), format_func=lambda i: exp_row_labels[i], key=f"sel_edit_exp_{selected_vehicle}_{month_year}")
@@ -2536,12 +2639,12 @@ elif nav_page == "Daily Operations":
                         cur_edt = pd.to_datetime(sel_erow.get("Date")).date() if pd.notna(sel_erow.get("Date")) else date.today()
                         xe_date = xc1.date_input("Date", value=cur_edt)
                         xcat_opts = ["Repair/Service", "Spare Parts/Tyre", "YCDC/Gate Fee", "Other Expense"]
-                        cur_xcat = str(sel_erow.get("Category", "Repair/Service"))
+                        cur_xcat = safe_str(sel_erow.get("Category"), "Repair/Service")
                         xe_cat = xc2.selectbox("Category", options=xcat_opts, index=xcat_opts.index(cur_xcat) if cur_xcat in xcat_opts else 0)
 
-                        xe_desc = st.text_input("Description", value=str(sel_erow.get("Description", "") or ""))
+                        xe_desc = st.text_input("Description", value=safe_str(sel_erow.get("Description")))
                         xb1, xb2 = st.columns(2)
-                        xe_vouch = xb1.text_input("Voucher No.", value=str(sel_erow.get("Voucher No.", "") or ""))
+                        xe_vouch = xb1.text_input("Voucher No.", value=safe_str(sel_erow.get("Voucher No.")))
                         xe_amt = xb2.number_input("Amount (MMK)", min_value=0, step=1000, value=safe_int(sel_erow.get("Amount", 0), 0))
 
                         u_eb1, u_eb2 = st.columns([3, 1])
@@ -2735,7 +2838,6 @@ elif nav_page == "Fleet & Rate Master" and is_admin:
                     nv_own = vc3.text_input("Owner Name", value="Ko Shein Mon")
                     nv_drv = vc4.text_input("Default Driver")
                     nv_sal = vc5.number_input("Basic Salary (MMK)", min_value=0, step=10000, value=200000)
-                    # Royal Blue (#2563EB)
                     st.markdown('<div class="btn-royal-marker"></div>', unsafe_allow_html=True)
                     if st.form_submit_button("+ Save New Vehicle", use_container_width=True):
                         if nv_no.strip():
@@ -2825,11 +2927,9 @@ elif nav_page == "Fleet & Rate Master" and is_admin:
                         ev_sal = ev5.number_input("Basic Salary (MMK)", min_value=0, step=10000, value=safe_int(v_sel_row["Basic Salary"], 200000))
                         vb1, vb2 = st.columns([3, 1])
                         with vb1:
-                            # Emerald Green (#059669)
                             st.markdown('<div class="btn-emerald-marker"></div>', unsafe_allow_html=True)
                             up_v = st.form_submit_button("Update & Sync Salary Immediately", use_container_width=True)
                         with vb2:
-                            # Soft Red Danger Button
                             st.markdown('<div class="btn-danger-marker"></div>', unsafe_allow_html=True)
                             del_v = st.form_submit_button("Delete", use_container_width=True)
                         if up_v:
@@ -2859,7 +2959,6 @@ elif nav_page == "Fleet & Rate Master" and is_admin:
                     nr_base = rc1.number_input("Base Rate", min_value=0, step=5000, value=180000)
                     nr_fuel = rc2.number_input("Fuel Extra", min_value=0, step=5000, value=30000)
                     nr_comm = rc3.number_input("Driver Comm.", min_value=0, step=1000, value=15000)
-                    # Royal Blue (#2563EB)
                     st.markdown('<div class="btn-royal-marker"></div>', unsafe_allow_html=True)
                     if st.form_submit_button("Add Route to Rate Card", use_container_width=True):
                         if nr_name.strip():
@@ -2942,11 +3041,9 @@ elif nav_page == "Fleet & Rate Master" and is_admin:
                         er_comm = erc3.number_input("Driver Comm.", min_value=0, step=1000, value=safe_int(r_sel_row["Driver Comm."], 0))
                         rb1, rb2 = st.columns([3, 1])
                         with rb1:
-                            # Amber Orange (#D97706)
                             st.markdown('<div class="btn-amber-marker"></div>', unsafe_allow_html=True)
                             up_r = st.form_submit_button("Update Route Rate Immediately", use_container_width=True)
                         with rb2:
-                            # Soft Red Danger Button
                             st.markdown('<div class="btn-danger-marker"></div>', unsafe_allow_html=True)
                             del_r = st.form_submit_button("Delete", use_container_width=True)
                         if up_r and er_name.strip():
@@ -2977,7 +3074,6 @@ elif nav_page == "Fleet & Rate Master" and is_admin:
                     ep3, ep4 = st.columns([2, 1])
                     nep_desc = ep3.text_input("Default Description (ဘောက်ချာတွင် ပေါ်မည့်စာသား)")
                     nep_amt = ep4.number_input("Default Amount (MMK)", min_value=0, step=5000, value=50000)
-                    # Royal Blue (#2563EB)
                     st.markdown('<div class="btn-royal-marker"></div>', unsafe_allow_html=True)
                     if st.form_submit_button("Add Expense Preset", use_container_width=True):
                         if nep_name.strip():
@@ -3065,11 +3161,9 @@ elif nav_page == "Fleet & Rate Master" and is_admin:
                         eep_amt = eep4.number_input("Default Amount (MMK)", min_value=0, step=1000, value=safe_int(ep_sel_row["Default Amount"], 0))
                         epb1, epb2 = st.columns([3, 1])
                         with epb1:
-                            # Amber Orange (#D97706)
                             st.markdown('<div class="btn-amber-marker"></div>', unsafe_allow_html=True)
                             up_ep = st.form_submit_button("Update Expense Preset Immediately", use_container_width=True)
                         with epb2:
-                            # Soft Red Danger Button
                             st.markdown('<div class="btn-danger-marker"></div>', unsafe_allow_html=True)
                             del_ep = st.form_submit_button("Delete", use_container_width=True)
                         if up_ep and eep_name.strip():
@@ -3086,7 +3180,7 @@ elif nav_page == "Fleet & Rate Master" and is_admin:
 
 
 # =========================================================
-# PAGE 4: REPORTS & EXPORT (EMERALD GREEN / ROYAL BLUE)
+# PAGE 4: REPORTS & EXPORT (UNIFORM CARDS + PDF READY BADGE)
 # =========================================================
 elif nav_page == "Reports & Export":
     st.markdown(f"""
@@ -3127,7 +3221,7 @@ elif nav_page == "Reports & Export":
             <div class="report-card-desc">
                 <b>{selected_vehicle}</b> ({veh_type}) ၏ နေ့စဉ်ခရီးစဉ်ဇယား၊ ကားပြင်စရိတ်နှင့် Owner Net Balance စာရင်းချုပ် <b>(A4 Landscape သီးသန့်)</b>။
             </div>
-            <div style="height:56px;"></div>
+            <div class="report-card-spacer"></div>
             <hr class="report-divider"/>
             """, unsafe_allow_html=True)
 
@@ -3146,17 +3240,21 @@ elif nav_page == "Reports & Export":
             if st.button("Generate PDF", key="btn_pdf_trip_only", use_container_width=True):
                 with st.spinner("Generating Trip Report PDF..."):
                     try:
-                        pdf_b1 = convert_excel_bytes_to_pdf(trip_only_xlsx, trip_only_name)
-                        st.download_button(
-                            label="Save Trip Report PDF",
-                            data=pdf_b1,
-                            file_name=f"{trip_only_name}.pdf",
-                            mime="application/pdf",
-                            key="dl_pdf_trip_only",
-                            use_container_width=True
-                        )
+                        st.session_state["pdf_trip_only"] = convert_excel_bytes_to_pdf(trip_only_xlsx, trip_only_name)
+                        st.toast("Trip Report PDF ဖိုင် အသင့်ဖြစ်ပါပြီ!")
                     except Exception as e:
                         st.error(f"PDF Error: {e}")
+
+            if "pdf_trip_only" in st.session_state:
+                st.markdown('<div class="ready-pdf-badge">✓ Ready: Download PDF</div>', unsafe_allow_html=True)
+                st.download_button(
+                    label="Save Trip Report PDF",
+                    data=st.session_state["pdf_trip_only"],
+                    file_name=f"{trip_only_name}.pdf",
+                    mime="application/pdf",
+                    key="dl_pdf_trip_only",
+                    use_container_width=True
+                )
 
     with c2:
         with st.container(border=True):
@@ -3169,10 +3267,10 @@ elif nav_page == "Reports & Export":
             </div>
             """, unsafe_allow_html=True)
 
-            st.markdown('<div style="background:#F8FAFC; border:1px solid #E2E8F0; border-radius:8px; padding:4px 10px; margin-bottom:4px;">', unsafe_allow_html=True)
+            st.markdown('<div class="report-card-spacer" style="background:#F8FAFC; border:1px solid #E2E8F0; border-radius:8px; padding:4px 10px;">', unsafe_allow_html=True)
             ps_scope = st.radio(
                 "Pay Slip Scope",
-                options=[f"Single Driver ({selected_vehicle})", "All Drivers (2 per page)"],
+                options=[f"Single ({selected_vehicle})", "All Drivers (2/pg)"],
                 horizontal=True,
                 label_visibility="collapsed",
                 key="ps_scope_radio"
@@ -3197,17 +3295,21 @@ elif nav_page == "Reports & Export":
             if st.button("Generate PDF", key="btn_pdf_ps_only", use_container_width=True):
                 with st.spinner("Generating Pay Slip PDF..."):
                     try:
-                        pdf_b2 = convert_excel_bytes_to_pdf(ps_only_xlsx, ps_name)
-                        st.download_button(
-                            label="Save Pay Slip PDF",
-                            data=pdf_b2,
-                            file_name=f"{ps_name}.pdf",
-                            mime="application/pdf",
-                            key="dl_pdf_ps_only",
-                            use_container_width=True
-                        )
+                        st.session_state["pdf_ps_only"] = convert_excel_bytes_to_pdf(ps_only_xlsx, ps_name)
+                        st.toast("Pay Slip PDF ဖိုင် အသင့်ဖြစ်ပါပြီ!")
                     except Exception as e:
                         st.error(f"PDF Error: {e}")
+
+            if "pdf_ps_only" in st.session_state:
+                st.markdown('<div class="ready-pdf-badge">✓ Ready: Download PDF</div>', unsafe_allow_html=True)
+                st.download_button(
+                    label="Save Pay Slip PDF",
+                    data=st.session_state["pdf_ps_only"],
+                    file_name=f"{ps_name}.pdf",
+                    mime="application/pdf",
+                    key="dl_pdf_ps_only",
+                    use_container_width=True
+                )
 
     with c3:
         with st.container(border=True):
@@ -3218,7 +3320,7 @@ elif nav_page == "Reports & Export":
             <div class="report-card-desc">
                 <b>{selected_vehicle}</b> အတွက် စာမျက်နှာ (၁) တွင် ခရီးစဉ်နှင့် ပြင်ဆင်စရိတ် စာရင်းချုပ် + စာမျက်နှာ (၂) တွင် ယာဉ်မောင်း Pay Slip <b>၂ မျိုးတွဲဖိုင်</b>။
             </div>
-            <div style="height:56px;"></div>
+            <div class="report-card-spacer"></div>
             <hr class="report-divider"/>
             """, unsafe_allow_html=True)
 
@@ -3237,17 +3339,21 @@ elif nav_page == "Reports & Export":
             if st.button("Generate PDF", key="btn_pdf_comb", use_container_width=True):
                 with st.spinner("Generating Combined PDF..."):
                     try:
-                        pdf_b3 = convert_excel_bytes_to_pdf(comb_xlsx, comb_name)
-                        st.download_button(
-                            label="Save Combined PDF",
-                            data=pdf_b3,
-                            file_name=f"{comb_name}.pdf",
-                            mime="application/pdf",
-                            key="dl_pdf_comb",
-                            use_container_width=True
-                        )
+                        st.session_state["pdf_comb"] = convert_excel_bytes_to_pdf(comb_xlsx, comb_name)
+                        st.toast("Combined PDF ဖိုင် အသင့်ဖြစ်ပါပြီ!")
                     except Exception as e:
                         st.error(f"PDF Error: {e}")
+
+            if "pdf_comb" in st.session_state:
+                st.markdown('<div class="ready-pdf-badge">✓ Ready: Download PDF</div>', unsafe_allow_html=True)
+                st.download_button(
+                    label="Save Combined PDF",
+                    data=st.session_state["pdf_comb"],
+                    file_name=f"{comb_name}.pdf",
+                    mime="application/pdf",
+                    key="dl_pdf_comb",
+                    use_container_width=True
+                )
 
     if is_admin:
         st.markdown("<div style='height:12px;'></div>", unsafe_allow_html=True)
@@ -3282,16 +3388,20 @@ elif nav_page == "Reports & Export":
                 if st.button("Generate Master PDF", key="btn_pdf_all_fleet", use_container_width=True):
                     with st.spinner("Generating Master PDF..."):
                         try:
-                            f_pdf = convert_excel_bytes_to_pdf(fleet_xlsx, fleet_name)
-                            st.download_button(
-                                label="Save Master PDF",
-                                data=f_pdf,
-                                file_name=f"{fleet_name}.pdf",
-                                mime="application/pdf",
-                                key="dl_pdf_all_fleet",
-                                use_container_width=True
-                            )
+                            st.session_state["pdf_all_fleet"] = convert_excel_bytes_to_pdf(fleet_xlsx, fleet_name)
+                            st.toast("All-Fleet Master PDF ဖိုင် အသင့်ဖြစ်ပါပြီ!")
                         except Exception as e:
                             st.error(f"PDF Error: {e}")
+
+                if "pdf_all_fleet" in st.session_state:
+                    st.markdown('<div class="ready-pdf-badge">✓ Ready: Master PDF</div>', unsafe_allow_html=True)
+                    st.download_button(
+                        label="Save Master PDF",
+                        data=st.session_state["pdf_all_fleet"],
+                        file_name=f"{fleet_name}.pdf",
+                        mime="application/pdf",
+                        key="dl_pdf_all_fleet",
+                        use_container_width=True
+                    )
 
         st.markdown("<div style='height:32px;'></div>", unsafe_allow_html=True)
