@@ -19,6 +19,7 @@ import base64
 import subprocess
 import tempfile
 import json
+import html
 
 
 # ---------------------------------------------------------
@@ -667,7 +668,10 @@ def get_db_pool():
     if not db_url:
         st.error("`DATABASE_URL` မတွေ့ရှိပါ။ Streamlit Cloud Settings -> Secrets ထဲတွင် Supabase Connection URI ထည့်သွင်းပေးပါ။")
         st.stop()
-    return pool.SimpleConnectionPool(minconn=1, maxconn=10, dsn=db_url, sslmode="require")
+    kwargs = {"dsn": db_url}
+    if "sslmode=" not in db_url:
+        kwargs["sslmode"] = "require"
+    return pool.SimpleConnectionPool(minconn=1, maxconn=10, **kwargs)
 
 
 def get_conn():
@@ -829,6 +833,28 @@ def safe_str(val, default=""):
     if s.lower() in ["nan", "none", "nat"]:
         return default
     return s
+
+
+def esc_html(val, default=""):
+    return html.escape(safe_str(val, default))
+
+
+def dfs_are_equal(df1, df2):
+    """Compare two DataFrames reliably regardless of int/float/None/NaN differences."""
+    if df1 is None and df2 is None:
+        return True
+    if df1 is None or df2 is None:
+        return False
+    if list(df1.columns) != list(df2.columns) or len(df1) != len(df2):
+        return False
+    d1 = df1.copy().reset_index(drop=True)
+    d2 = df2.copy().reset_index(drop=True)
+    for col in d1.columns:
+        s1 = d1[col].fillna("").astype(str).str.strip()
+        s2 = d2[col].fillna("").astype(str).str.strip()
+        if not s1.equals(s2):
+            return False
+    return True
 
 
 def filter_entry_trips(df):
@@ -1119,21 +1145,22 @@ def save_trips_for_vehicle_month(m_yr, veh, driver_name, edited_df):
             rt_val = safe_str(r.get("Route (Warehouse)"))
             rem_val = safe_str(r.get("Remark"))
             b_val = float(pd.to_numeric(r.get("Base Rate", 0), errors="coerce") or 0)
-            if pd.isna(dt_val) and not st_val and not rt_val and b_val == 0:
+            f_val = float(pd.to_numeric(r.get("Fuel Extra", 0), errors="coerce") or 0)
+            e_val = float(pd.to_numeric(r.get("Empty", 0), errors="coerce") or 0)
+            en_val = float(pd.to_numeric(r.get("Empty Night", 0), errors="coerce") or 0)
+            no_val = float(pd.to_numeric(r.get("Night Over", 0), errors="coerce") or 0)
+            do_val = float(pd.to_numeric(r.get("Day Over", 0), errors="coerce") or 0)
+            d_val = float(pd.to_numeric(r.get("Diesel", 0), errors="coerce") or 0)
+            c_val = float(pd.to_numeric(r.get("Driver Comm.", 0), errors="coerce") or 0)
+
+            has_money = (b_val + f_val + e_val + en_val + no_val + do_val + d_val + c_val) > 0
+            if not rt_val and not rem_val and not has_money:
                 continue
+
             dt_str = pd.to_datetime(dt_val).strftime("%Y-%m-%d") if pd.notna(dt_val) else date.today().strftime("%Y-%m-%d")
             rows.append((
                 m_yr, veh, driver_name, dt_str, st_val or "Trip",
-                rt_val,
-                b_val,
-                float(pd.to_numeric(r.get("Fuel Extra", 0), errors="coerce") or 0),
-                float(pd.to_numeric(r.get("Empty", 0), errors="coerce") or 0),
-                float(pd.to_numeric(r.get("Empty Night", 0), errors="coerce") or 0),
-                float(pd.to_numeric(r.get("Night Over", 0), errors="coerce") or 0),
-                float(pd.to_numeric(r.get("Day Over", 0), errors="coerce") or 0),
-                float(pd.to_numeric(r.get("Diesel", 0), errors="coerce") or 0),
-                float(pd.to_numeric(r.get("Driver Comm.", 0), errors="coerce") or 0),
-                rem_val
+                rt_val, b_val, f_val, e_val, en_val, no_val, do_val, d_val, c_val, rem_val
             ))
         if rows:
             execute_values(cur, """
@@ -1283,7 +1310,6 @@ init_db()
 
 # ---------------------------------------------------------
 # Driver Pay Slip Data Builder & 2-Up A4 Portrait Sheet
-# (Paid By REMOVED — Received By only)
 # ---------------------------------------------------------
 def collect_driver_payslips_from_db(m_yr, target_veh=None):
     reg_df = load_vehicles_df()
@@ -1547,7 +1573,6 @@ def add_driver_payslip_sheet(wb, payslips):
         ws.row_dimensions[cur_r].height = 23
         cur_r += 1
 
-        # Paid By REMOVED — Received By only
         ws.merge_cells(start_row=cur_r, start_column=4, end_row=cur_r, end_column=7)
         c_s2 = ws.cell(row=cur_r, column=4, value=f"Received By ({p['driver_name']}): ______________________")
         c_s2.font = f_reg
@@ -1573,7 +1598,6 @@ def add_driver_payslip_sheet(wb, payslips):
 # Excel & PDF Export Engine (ENTRY DATA ONLY — No Empty Rows)
 # ---------------------------------------------------------
 def populate_vehicle_sheet(ws, veh, m_yr, owner, driver, trips_df, exp_df, basic_sal, drv_ded):
-    # Filter to strictly actual entry rows
     trips_df = filter_entry_trips(trips_df)
     exp_df = filter_entry_expenses(exp_df)
 
@@ -2048,7 +2072,7 @@ with st.sidebar:
     st.markdown(f"""
     <div class="sidebar-user-row">
         <span>User:</span>
-        <span class="sidebar-user-badge">{current_user}</span>
+        <span class="sidebar-user-badge">{esc_html(current_user)}</span>
         <span>({role_badge})</span>
     </div>
     """, unsafe_allow_html=True)
@@ -2089,14 +2113,13 @@ with st.sidebar:
         default_owner = str(veh_info.iloc[0]["Owner Name"])
         default_driver = str(veh_info.iloc[0]["Default Driver"])
         default_sal = int(veh_info.iloc[0]["Basic Salary"])
-        veh_type = str(veh_info.iloc[0]["Vehicle Type"])
     else:
-        default_owner, default_driver, default_sal, veh_type = "Ko Shein Mon", "", 200000, ""
+        default_owner, default_driver, default_sal = "Ko Shein Mon", "", 200000
 
     st.markdown(f"""
     <div class="sidebar-info-box">
         <div style="font-size:0.70rem; color:#64748B; text-transform:uppercase; font-weight:700; letter-spacing:0.05em;">Default Driver</div>
-        <div style="color:#F8FAFC; font-weight:600; margin-top:2px;">{default_driver or '-'}</div>
+        <div style="color:#F8FAFC; font-weight:600; margin-top:2px;">{esc_html(default_driver or '-')}</div>
     </div>
     """, unsafe_allow_html=True)
 
@@ -2358,7 +2381,7 @@ elif nav_page == "Daily Operations":
         </div>
         <div style="display:flex; align-items:center; gap:10px;">
             <span style="background:#EFF6FF; color:#1D4ED8; border:1px solid #BFDBFE; padding:6px 14px; border-radius:8px; font-weight:700; font-size:0.95rem; letter-spacing:0.03em;">
-                {selected_vehicle}
+                {esc_html(selected_vehicle)}
             </span>
         </div>
     </div>
@@ -2514,6 +2537,7 @@ elif nav_page == "Daily Operations":
                     for idx, r in edited_t.iterrows()
                 ]
                 sel_trip_idx = st.selectbox("Select Trip Line to Edit", options=list(range(len(edited_t))), format_func=lambda i: trip_row_labels[i], key=f"sel_edit_trip_{selected_vehicle}_{month_year}")
+                sel_trip_idx = min(sel_trip_idx, len(edited_t) - 1)
                 sel_row = edited_t.iloc[sel_trip_idx]
 
                 with st.form(f"edit_selected_trip_form_{selected_vehicle}_{month_year}_{sel_trip_idx}"):
@@ -2641,6 +2665,7 @@ elif nav_page == "Daily Operations":
                         for idx, r in edited_e.iterrows()
                     ]
                     sel_exp_idx = st.selectbox("Select Voucher Line", options=list(range(len(edited_e))), format_func=lambda i: exp_row_labels[i], key=f"sel_edit_exp_{selected_vehicle}_{month_year}")
+                    sel_exp_idx = min(sel_exp_idx, len(edited_e) - 1)
                     sel_erow = edited_e.iloc[sel_exp_idx]
                     with st.form(f"edit_selected_exp_form_{selected_vehicle}_{month_year}_{sel_exp_idx}"):
                         xc1, xc2 = st.columns(2)
@@ -2675,9 +2700,9 @@ elif nav_page == "Daily Operations":
                             st.toast("ဘောက်ချာလိုင်းကို ဖျက်လိုက်ပါပြီ!")
                             st.rerun()
 
-    if not edited_t.equals(db_trips):
+    if not dfs_are_equal(edited_t, db_trips):
         save_trips_for_vehicle_month(month_year, selected_vehicle, driver_input, edited_t)
-    if not edited_e.equals(db_exp):
+    if not dfs_are_equal(edited_e, db_exp):
         save_expenses_for_vehicle_month(month_year, selected_vehicle, edited_e)
     if (
         owner_input != sal_setting["Owner Name"]
@@ -2705,7 +2730,7 @@ elif nav_page == "Daily Operations":
                     <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/>
                     <path d="m9 12 2 2 4-4"/>
                 </svg>
-                Monthly Statement — {selected_vehicle}
+                Monthly Statement — {esc_html(selected_vehicle)}
             </div>
             <table style="width:100%; border-collapse:collapse; font-size:0.92rem;">
                 <tr style="border-bottom:1px solid #F1F5F9;">
@@ -2910,7 +2935,7 @@ elif nav_page == "Fleet & Rate Master" and is_admin:
                     key="master_veh_editor"
                 )
                 edited_v_master = edited_v_raw.drop(columns=["Sr. No."], errors="ignore")
-                if not edited_v_master.equals(vehicles_df):
+                if not dfs_are_equal(edited_v_master, vehicles_df):
                     save_vehicles_df(edited_v_master, active_month_year=month_year)
                     st.toast("ယာဉ်စာရင်းနှင့် လစာနှုန်းထား ချက်ချင်း Updated ဖြစ်ပါပြီ!")
                     st.rerun()
@@ -2922,6 +2947,7 @@ elif nav_page == "Fleet & Rate Master" and is_admin:
                         for idx, r in vehicles_df.iterrows()
                     ]
                     sel_v_idx = st.selectbox("Select Vehicle to Edit", options=list(range(len(vehicles_df))), format_func=lambda i: v_labels[i], key="sel_v_master_edit")
+                    sel_v_idx = min(sel_v_idx, len(vehicles_df) - 1)
                     v_sel_row = vehicles_df.iloc[sel_v_idx]
                     with st.form(f"edit_veh_master_form_{sel_v_idx}"):
                         ev1, ev2 = st.columns(2)
@@ -3026,7 +3052,7 @@ elif nav_page == "Fleet & Rate Master" and is_admin:
                     key="master_route_editor"
                 )
                 edited_r_master = edited_r_raw.drop(columns=["Sr. No."], errors="ignore")
-                if not edited_r_master.equals(routes_df):
+                if not dfs_are_equal(edited_r_master, routes_df):
                     save_routes_df(edited_r_master)
                     st.toast("လမ်းကြောင်းနှုန်းထား ချက်ချင်း Updated ဖြစ်ပါပြီ!")
                     st.rerun()
@@ -3038,6 +3064,7 @@ elif nav_page == "Fleet & Rate Master" and is_admin:
                         for idx, r in routes_df.iterrows()
                     ]
                     sel_r_idx = st.selectbox("Select Route to Edit", options=list(range(len(routes_df))), format_func=lambda i: r_labels[i], key="sel_r_master_edit")
+                    sel_r_idx = min(sel_r_idx, len(routes_df) - 1)
                     r_sel_row = routes_df.iloc[sel_r_idx]
                     with st.form(f"edit_route_master_form_{sel_r_idx}"):
                         er_name = st.text_input("Route Name", value=str(r_sel_row["Route Name"]))
@@ -3143,7 +3170,7 @@ elif nav_page == "Fleet & Rate Master" and is_admin:
                     key="master_exp_preset_editor"
                 )
                 edited_ep_master = edited_ep_raw.drop(columns=["Sr. No."], errors="ignore")
-                if not edited_ep_master.equals(exp_presets_df):
+                if not dfs_are_equal(edited_ep_master, exp_presets_df):
                     save_expense_presets_df(edited_ep_master)
                     st.toast("ကားပြင်စရိတ် ပုံသေနှုန်းထား ချက်ချင်း Updated ဖြစ်ပါပြီ!")
                     st.rerun()
@@ -3155,6 +3182,7 @@ elif nav_page == "Fleet & Rate Master" and is_admin:
                         for idx, r in exp_presets_df.iterrows()
                     ]
                     sel_ep_idx = st.selectbox("Select Expense Preset to Edit", options=list(range(len(exp_presets_df))), format_func=lambda i: ep_labels[i], key="sel_ep_master_edit")
+                    sel_ep_idx = min(sel_ep_idx, len(exp_presets_df) - 1)
                     ep_sel_row = exp_presets_df.iloc[sel_ep_idx]
                     with st.form(f"edit_ep_master_form_{sel_ep_idx}"):
                         eep1, eep2 = st.columns([2, 1])
@@ -3186,7 +3214,7 @@ elif nav_page == "Fleet & Rate Master" and is_admin:
 
 
 # =========================================================
-# PAGE 4: REPORTS & EXPORT (OPTION 3: SPLIT-SCREEN LIVE A4 PREVIEW)
+# PAGE 4: REPORTS & EXPORT (SPLIT-SCREEN LIVE A4 PREVIEW)
 # =========================================================
 elif nav_page == "Reports & Export":
     st.markdown(f"""
@@ -3195,7 +3223,7 @@ elif nav_page == "Reports & Export":
             <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
                 <span style="font-size:1.3rem; font-weight:800; color:#0F172A; line-height:1.2;">Reports & Export Builder — Live A4 Preview</span>
                 <span style="background:#2563EB; color:#FFFFFF; padding:3px 11px; border-radius:999px; font-weight:700; font-size:0.78rem;">{month_year}</span>
-                <span style="background:#2563EB; color:#FFFFFF; padding:3px 11px; border-radius:999px; font-weight:700; font-size:0.78rem;">Active: {selected_vehicle}</span>
+                <span style="background:#2563EB; color:#FFFFFF; padding:3px 11px; border-radius:999px; font-weight:700; font-size:0.78rem;">Active: {esc_html(selected_vehicle)}</span>
             </div>
             <div style="font-size:0.84rem; color:#64748B; margin-top:4px;">
                 Entry Data အစစ်အမှန်များသာ (အလွတ်တန်းမပါဘဲ) တိုက်ရိုက် Live Preview စစ်ဆေးပြီး Excel / PDF ထုတ်ယူနိုင်ပါသည်။
@@ -3242,7 +3270,6 @@ elif nav_page == "Reports & Export":
 
             st.divider()
 
-            # Resolve workbook settings based on selection
             if report_type == "Trip & Expense Report (A4 Landscape)":
                 target_v, inc_t, inc_p = selected_vehicle, True, False
                 fname = f"{selected_vehicle}_{m_clean}_Trip_Expense_Report"
@@ -3329,8 +3356,8 @@ elif nav_page == "Reports & Export":
                 trips_rows_html += f"""
                 <tr>
                     <td style="text-align:center; border:1px solid #CBD5E1; padding:4px;">{trip_count if is_trip else ''}</td>
-                    <td style="text-align:center; border:1px solid #CBD5E1; padding:4px; white-space:nowrap;">{dt_str}</td>
-                    <td style="border:1px solid #CBD5E1; padding:4px;">{safe_str(r.get('Route (Warehouse)'))}</td>
+                    <td style="text-align:center; border:1px solid #CBD5E1; padding:4px; white-space:nowrap;">{esc_html(dt_str)}</td>
+                    <td style="border:1px solid #CBD5E1; padding:4px;">{esc_html(r.get('Route (Warehouse)'))}</td>
                     <td style="text-align:right; border:1px solid #CBD5E1; padding:4px;">{fmt_num(b)}</td>
                     <td style="text-align:right; border:1px solid #CBD5E1; padding:4px;">{fmt_num(f)}</td>
                     <td style="text-align:right; border:1px solid #CBD5E1; padding:4px;">{fmt_num(tr)}</td>
@@ -3342,7 +3369,7 @@ elif nav_page == "Reports & Export":
                     <td style="text-align:right; border:1px solid #CBD5E1; padding:4px;">{fmt_num(d)}</td>
                     <td style="text-align:right; border:1px solid #CBD5E1; padding:4px; font-weight:600;">{fmt_num(nb)}</td>
                     <td style="text-align:right; border:1px solid #CBD5E1; padding:4px;">{fmt_num(cm)}</td>
-                    <td style="border:1px solid #CBD5E1; padding:4px;">{safe_str(r.get('Remark'))}</td>
+                    <td style="border:1px solid #CBD5E1; padding:4px;">{esc_html(r.get('Remark'))}</td>
                 </tr>
                 """
 
@@ -3359,9 +3386,9 @@ elif nav_page == "Reports & Export":
                 maint_rows_html += f"""
                 <tr>
                     <td style="text-align:center; border:1px solid #CBD5E1; padding:4px;">{idx+1}</td>
-                    <td style="text-align:center; border:1px solid #CBD5E1; padding:4px;">{dt_str}</td>
-                    <td style="border:1px solid #CBD5E1; padding:4px;">{safe_str(r.get('Description'))} ({safe_str(r.get('Category'))})</td>
-                    <td style="text-align:center; border:1px solid #CBD5E1; padding:4px;">{safe_str(r.get('Voucher No.'))}</td>
+                    <td style="text-align:center; border:1px solid #CBD5E1; padding:4px;">{esc_html(dt_str)}</td>
+                    <td style="border:1px solid #CBD5E1; padding:4px;">{esc_html(r.get('Description'))} ({esc_html(r.get('Category'))})</td>
+                    <td style="text-align:center; border:1px solid #CBD5E1; padding:4px;">{esc_html(r.get('Voucher No.'))}</td>
                     <td style="text-align:right; border:1px solid #CBD5E1; padding:4px;">{amt:,.0f}</td>
                 </tr>
                 """
@@ -3376,9 +3403,9 @@ elif nav_page == "Reports & Export":
             <div style="background:#FFFFFF; padding:22px; border-radius:6px; box-shadow:0 4px 12px rgba(0,0,0,0.06); color:#0F172A;">
                 <div style="border-bottom:2px solid #0F172A; padding-bottom:10px; margin-bottom:14px; display:flex; justify-content:space-between; align-items:flex-end;">
                     <div>
-                        <h2 style="margin:0; font-size:14.5px; letter-spacing:0.01em;">VEHICLE TRIP & EXPENSE LOG — {month_year.upper()} ({selected_vehicle})</h2>
+                        <h2 style="margin:0; font-size:14.5px; letter-spacing:0.01em;">VEHICLE TRIP & EXPENSE LOG — {esc_html(month_year.upper())} ({esc_html(selected_vehicle)})</h2>
                         <div style="font-size:10.5px; color:#475569; margin-top:4px;">
-                            Vehicle: <b>{selected_vehicle}</b> &nbsp;|&nbsp; Owner: <b>{sal_s['Owner Name']}</b> &nbsp;|&nbsp; Driver: <b>{sal_s['Driver Name']}</b>
+                            Vehicle: <b>{esc_html(selected_vehicle)}</b> &nbsp;|&nbsp; Owner: <b>{esc_html(sal_s['Owner Name'])}</b> &nbsp;|&nbsp; Driver: <b>{esc_html(sal_s['Driver Name'])}</b>
                         </div>
                     </div>
                     <div style="font-size:10px; background:#E2E8F0; color:#0F172A; padding:3px 9px; border-radius:4px; font-weight:700;">
@@ -3479,7 +3506,7 @@ elif nav_page == "Reports & Export":
             preview_html += f"""
                 <div style="margin-top:30px; display:flex; justify-content:flex-end;">
                     <div style="width:210px; text-align:center; border-top:1px solid #475569; padding-top:5px; font-size:9.5px; color:#0F172A;">
-                        <b>Received By</b><br/>({sal_s['Driver Name']})
+                        <b>Received By</b><br/>({esc_html(sal_s['Driver Name'])})
                     </div>
                 </div>
             """
