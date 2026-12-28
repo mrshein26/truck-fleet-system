@@ -63,6 +63,39 @@ st.markdown("""
         color: #0F172A !important;
     }
 
+    /* Always keep Sidebar Collapse / Expand button clearly visible */
+    [data-testid="collapsedControl"] {
+        display: flex !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+        background-color: #FFFFFF !important;
+        border: 1px solid #CBD5E1 !important;
+        border-radius: 8px !important;
+        color: #0F172A !important;
+        box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08) !important;
+        top: 12px !important;
+        left: 12px !important;
+        z-index: 999999 !important;
+    }
+    [data-testid="collapsedControl"]:hover {
+        background-color: #EFF6FF !important;
+        border-color: #2563EB !important;
+        color: #2563EB !important;
+    }
+    [data-testid="collapsedControl"] svg {
+        fill: #0F172A !important;
+        color: #0F172A !important;
+    }
+    [data-testid="stSidebarCollapseButton"] button {
+        color: #F8FAFC !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+    }
+    [data-testid="stSidebarCollapseButton"] button svg {
+        fill: #F8FAFC !important;
+        color: #F8FAFC !important;
+    }
+
     /* Main Area Readable Labels & Text */
     .main label, .main p, .main span,
     [data-testid="stWidgetLabel"] p {
