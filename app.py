@@ -2346,4 +2346,911 @@ elif nav_page == "Daily Operations":
             hide_index=True,
             column_config={
                 "Sr. No.": st.column_config.NumberColumn("Sr. No.", disabled=True, width="small"),
-                "Date": st.column_
+                "Date": st.column_config.DateColumn("Date", format="DD-MM-YYYY", required=True),
+                "Status": st.column_config.SelectboxColumn("Status", options=["Trip", "Maintenance", "Off/Leave"], required=True),
+                "Route (Warehouse)": st.column_config.TextColumn("Route (Warehouse)", width="medium"),
+                "Base Rate": st.column_config.NumberColumn("Base Rate", min_value=0, step=1000, format="localized"),
+                "Fuel Extra": st.column_config.NumberColumn("Fuel Extra", min_value=0, step=1000, format="localized"),
+                "Empty": st.column_config.NumberColumn("Empty", min_value=0, step=1000, format="localized"),
+                "Empty Night": st.column_config.NumberColumn("Empty Night", min_value=0, step=1000, format="localized"),
+                "Night Over": st.column_config.NumberColumn("Night Over", min_value=0, step=1000, format="localized"),
+                "Day Over": st.column_config.NumberColumn("Day Over", min_value=0, step=1000, format="localized"),
+                "Diesel": st.column_config.NumberColumn("Diesel", min_value=0, step=1000, format="localized"),
+                "Driver Comm.": st.column_config.NumberColumn("Driver Comm.", min_value=0, step=1000, format="localized"),
+                "Remark": st.column_config.TextColumn("Remark", width="medium"),
+            },
+            key=f"trips_ed_{selected_vehicle}_{month_year}"
+        )
+        edited_t = edited_t_raw.drop(columns=["Sr. No."], errors="ignore")
+
+        if len(edited_t) > 0:
+            with st.expander("Edit / Delete Selected Trip Line", expanded=False):
+                trip_row_labels = [
+                    f"Sr. {idx + 1}: {r.get('Date', '')} | {r.get('Status', '')} | {r.get('Route (Warehouse)', '') or '(No Route)'} (Base: {safe_int(r.get('Base Rate', 0), 0):,})"
+                    for idx, r in edited_t.iterrows()
+                ]
+                sel_trip_idx = st.selectbox("Select Trip Line to Edit", options=list(range(len(edited_t))), format_func=lambda i: trip_row_labels[i], key=f"sel_edit_trip_{selected_vehicle}_{month_year}")
+                sel_row = edited_t.iloc[sel_trip_idx]
+
+                with st.form(f"edit_selected_trip_form_{selected_vehicle}_{month_year}_{sel_trip_idx}"):
+                    ec1, ec2, ec3, ec4 = st.columns([1, 1, 2, 1])
+                    cur_dt = pd.to_datetime(sel_row.get("Date")).date() if pd.notna(sel_row.get("Date")) else date.today()
+                    ed_date = ec1.date_input("Date", value=cur_dt)
+                    st_opts = ["Trip", "Maintenance", "Off/Leave"]
+                    cur_st = str(sel_row.get("Status", "Trip"))
+                    ed_status = ec2.selectbox("Status", options=st_opts, index=st_opts.index(cur_st) if cur_st in st_opts else 0)
+                    ed_route = ec3.text_input("Route (Warehouse)", value=str(sel_row.get("Route (Warehouse)", "") or ""))
+                    ed_diesel = ec4.number_input("Diesel (MMK)", min_value=0, step=5000, value=safe_int(sel_row.get("Diesel", 0), 0))
+
+                    ef1, ef2, ef3, ef4, ef5, ef6 = st.columns(6)
+                    ed_base = ef1.number_input("Base Rate", min_value=0, step=5000, value=safe_int(sel_row.get("Base Rate", 0), 0))
+                    ed_fuel = ef2.number_input("Fuel Extra", min_value=0, step=5000, value=safe_int(sel_row.get("Fuel Extra", 0), 0))
+                    ed_emp = ef3.number_input("Empty", min_value=0, step=5000, value=safe_int(sel_row.get("Empty", 0), 0))
+                    ed_emp_n = ef4.number_input("Empty Night", min_value=0, step=5000, value=safe_int(sel_row.get("Empty Night", 0), 0))
+                    ed_night = ef5.number_input("Night Over", min_value=0, step=5000, value=safe_int(sel_row.get("Night Over", 0), 0))
+                    ed_day = ef6.number_input("Day Over", min_value=0, step=5000, value=safe_int(sel_row.get("Day Over", 0), 0))
+
+                    eb1, eb2 = st.columns([1, 3])
+                    ed_comm = eb1.number_input("Driver Comm.", min_value=0, step=5000, value=safe_int(sel_row.get("Driver Comm.", 0), 0))
+                    ed_rem = eb2.text_input("Remark", value=str(sel_row.get("Remark", "") or ""))
+
+                    btn_c1, btn_c2 = st.columns([3, 1])
+                    with btn_c1:
+                        with st.container(key="update_trip_line"):
+                            update_btn = st.form_submit_button("Update Selected Line", use_container_width=True)
+                    with btn_c2:
+                        with st.container(key="delete_trip_line"):
+                            delete_btn = st.form_submit_button("Delete Line", use_container_width=True)
+
+                    if update_btn:
+                        updated_df = edited_t.copy()
+                        updated_df.iloc[sel_trip_idx] = {
+                            "Date": ed_date, "Status": ed_status, "Route (Warehouse)": ed_route,
+                            "Base Rate": ed_base, "Fuel Extra": ed_fuel, "Empty": ed_emp,
+                            "Empty Night": ed_emp_n, "Night Over": ed_night, "Day Over": ed_day,
+                            "Diesel": ed_diesel, "Driver Comm.": ed_comm, "Remark": ed_rem
+                        }
+                        save_trips_for_vehicle_month(month_year, selected_vehicle, driver_input, updated_df)
+                        st.toast(f"Sr. {sel_trip_idx + 1} ကို ပြင်ဆင်ပြီးပါပြီ!")
+                        st.rerun()
+
+                    if delete_btn:
+                        updated_df = edited_t.drop(edited_t.index[sel_trip_idx]).reset_index(drop=True)
+                        save_trips_for_vehicle_month(month_year, selected_vehicle, driver_input, updated_df)
+                        st.toast(f"Sr. {sel_trip_idx + 1} ကို ဖျက်လိုက်ပါပြီ!")
+                        st.rerun()
+
+    st.markdown("<div style='height:8px;'></div>", unsafe_allow_html=True)
+    with st.expander("+ Quick Add Maintenance & Voucher", expanded=False):
+        exp_preset_options = ["Custom Expense (ကိုယ်တိုင်ရိုက်ထည့်ရန်)"] + exp_presets_df["Preset Name"].tolist()
+        sel_exp_preset = st.selectbox("Select Expense / Maintenance Preset", options=exp_preset_options)
+
+        preset_cat, preset_desc, preset_amt = "Repair/Service", "", 0
+        if sel_exp_preset != "Custom Expense (ကိုယ်တိုင်ရိုက်ထည့်ရန်)":
+            e_match = exp_presets_df[exp_presets_df["Preset Name"] == sel_exp_preset].iloc[0]
+            preset_cat = str(e_match["Category"])
+            preset_desc = str(e_match["Description"])
+            preset_amt = int(e_match["Default Amount"])
+
+        cat_list = ["Repair/Service", "Spare Parts/Tyre", "YCDC/Gate Fee", "Other Expense"]
+        default_cat_idx = cat_list.index(preset_cat) if preset_cat in cat_list else 0
+
+        with st.form("quick_expense_form", clear_on_submit=True):
+            ec1, ec2, ec3 = st.columns([1, 1.2, 2])
+            e_date = ec1.date_input("Date", value=date.today())
+            e_cat = ec2.selectbox("Category", options=cat_list, index=default_cat_idx)
+            e_desc = ec3.text_input("Description", value=preset_desc, placeholder="ဥပမာ - အင်ဂျင်ဝိုင်လဲခြင်း၊ တာယာဖာခြင်း...")
+
+            eb1, eb2 = st.columns([1, 1])
+            e_voucher = eb1.text_input("Voucher No.", placeholder="ဥပမာ - V-001")
+            e_amount = eb2.number_input("Amount (MMK)", min_value=0, step=1000, value=preset_amt)
+
+            with st.container(key="add_quick_expense"):
+                if st.form_submit_button("Add Expense & Save to Cloud", use_container_width=True):
+                    insert_single_expense(month_year, selected_vehicle, {
+                        "Date": e_date, "Category": e_cat, "Description": e_desc,
+                        "Voucher No.": e_voucher, "Amount": e_amount
+                    })
+                    st.toast("ကားပြင်စရိတ် / ဘောက်ချာအသစ်ကို သိမ်းဆည်းပြီးပါပြီ!")
+                    st.rerun()
+
+    col_exp, col_fin = st.columns([1.45, 1])
+    with col_exp:
+        with st.container(border=True):
+            st.markdown("""
+            <div class="section-header">
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#D97706" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>
+                </svg>
+                ကားပြင်စရိတ်နှင့် ဘောက်ချာများ (Maintenance & Vouchers)
+            </div>
+            """, unsafe_allow_html=True)
+            db_exp = load_expenses_df(month_year, selected_vehicle).drop(columns=["Month/Year", "Vehicle No."], errors="ignore")
+            if db_exp.empty:
+                db_exp = pd.DataFrame([{
+                    "Date": date.today(), "Category": "Repair/Service", "Description": "", "Voucher No.": "", "Amount": 0
+                }])
+            db_exp_view = db_exp.copy()
+            db_exp_view.insert(0, "Sr. No.", range(1, len(db_exp_view) + 1))
+
+            edited_e_raw = st.data_editor(
+                db_exp_view,
+                num_rows="dynamic",
+                use_container_width=True,
+                hide_index=True,
+                column_config={
+                    "Sr. No.": st.column_config.NumberColumn("Sr. No.", disabled=True, width="small"),
+                    "Date": st.column_config.DateColumn("Date", format="DD-MM-YYYY"),
+                    "Category": st.column_config.SelectboxColumn("Category", options=["Repair/Service", "Spare Parts/Tyre", "YCDC/Gate Fee", "Other Expense"]),
+                    "Description": st.column_config.TextColumn("Description"),
+                    "Voucher No.": st.column_config.TextColumn("Voucher No."),
+                    "Amount": st.column_config.NumberColumn("Amount (MMK)", min_value=0, step=1000, format="localized"),
+                },
+                key=f"exp_ed_{selected_vehicle}_{month_year}"
+            )
+            edited_e = edited_e_raw.drop(columns=["Sr. No."], errors="ignore")
+
+            if len(edited_e) > 0:
+                with st.expander("Edit / Delete Selected Voucher Line", expanded=False):
+                    exp_row_labels = [
+                        f"Sr. {idx + 1}: {r.get('Date', '')} | {r.get('Description', '') or '(No Desc)'} ({safe_int(r.get('Amount', 0), 0):,} MMK)"
+                        for idx, r in edited_e.iterrows()
+                    ]
+                    sel_exp_idx = st.selectbox("Select Voucher Line", options=list(range(len(edited_e))), format_func=lambda i: exp_row_labels[i], key=f"sel_edit_exp_{selected_vehicle}_{month_year}")
+                    sel_erow = edited_e.iloc[sel_exp_idx]
+                    with st.form(f"edit_selected_exp_form_{selected_vehicle}_{month_year}_{sel_exp_idx}"):
+                        xc1, xc2 = st.columns(2)
+                        cur_edt = pd.to_datetime(sel_erow.get("Date")).date() if pd.notna(sel_erow.get("Date")) else date.today()
+                        xe_date = xc1.date_input("Date", value=cur_edt)
+                        xcat_opts = ["Repair/Service", "Spare Parts/Tyre", "YCDC/Gate Fee", "Other Expense"]
+                        cur_xcat = str(sel_erow.get("Category", "Repair/Service"))
+                        xe_cat = xc2.selectbox("Category", options=xcat_opts, index=xcat_opts.index(cur_xcat) if cur_xcat in xcat_opts else 0)
+
+                        xe_desc = st.text_input("Description", value=str(sel_erow.get("Description", "") or ""))
+                        xb1, xb2 = st.columns(2)
+                        xe_vouch = xb1.text_input("Voucher No.", value=str(sel_erow.get("Voucher No.", "") or ""))
+                        xe_amt = xb2.number_input("Amount (MMK)", min_value=0, step=1000, value=safe_int(sel_erow.get("Amount", 0), 0))
+
+                        u_eb1, u_eb2 = st.columns([3, 1])
+                        with u_eb1:
+                            with st.container(key="update_voucher"):
+                                up_ebtn = st.form_submit_button("Update Voucher", use_container_width=True)
+                        with u_eb2:
+                            with st.container(key="delete_voucher"):
+                                del_ebtn = st.form_submit_button("Delete", use_container_width=True)
+
+                        if up_ebtn:
+                            up_edf = edited_e.copy()
+                            up_edf.iloc[sel_exp_idx] = {"Date": xe_date, "Category": xe_cat, "Description": xe_desc, "Voucher No.": xe_vouch, "Amount": xe_amt}
+                            save_expenses_for_vehicle_month(month_year, selected_vehicle, up_edf)
+                            st.toast("ဘောက်ချာလိုင်းကို ပြင်ဆင်ပြီးပါပြီ!")
+                            st.rerun()
+                        if del_ebtn:
+                            up_edf = edited_e.drop(edited_e.index[sel_exp_idx]).reset_index(drop=True)
+                            save_expenses_for_vehicle_month(month_year, selected_vehicle, up_edf)
+                            st.toast("ဘောက်ချာလိုင်းကို ဖျက်လိုက်ပါပြီ!")
+                            st.rerun()
+
+    if not edited_t.equals(db_trips):
+        save_trips_for_vehicle_month(month_year, selected_vehicle, driver_input, edited_t)
+    if not edited_e.equals(db_exp):
+        save_expenses_for_vehicle_month(month_year, selected_vehicle, edited_e)
+    if (
+        owner_input != sal_setting["Owner Name"]
+        or driver_input != sal_setting["Driver Name"]
+        or int(b_sal_in) != int(sal_setting["Basic Salary"])
+        or int(d_ded_in) != int(sal_setting["Deductions"])
+    ):
+        save_salary_setting(month_year, selected_vehicle, driver_input, owner_input, b_sal_in, d_ded_in)
+
+    df_t_num = edited_t.fillna(0)
+    trips_cnt = int((df_t_num["Status"] == "Trip").sum())
+    gross_inc = float(df_t_num[["Base Rate", "Fuel Extra", "Empty", "Empty Night", "Night Over", "Day Over"]].sum().sum())
+    tot_dsl = float(df_t_num["Diesel"].sum())
+    net_op = gross_inc - tot_dsl
+    tot_comm = float(df_t_num["Driver Comm."].sum())
+    tot_drv = tot_comm + b_sal_in - d_ded_in
+    tot_mnt = float(edited_e.fillna(0)["Amount"].sum())
+    own_net = net_op - tot_drv - tot_mnt
+
+    with col_fin:
+        st.markdown(f"""
+        <div class="section-box">
+            <div class="section-header">
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#059669" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/>
+                    <path d="m9 12 2 2 4-4"/>
+                </svg>
+                Monthly Statement — {selected_vehicle}
+            </div>
+            <table style="width:100%; border-collapse:collapse; font-size:0.92rem;">
+                <tr style="border-bottom:1px solid #F1F5F9;">
+                    <td style="padding:7px 0; color:#475569;">Total Completed Trips</td>
+                    <td style="padding:7px 0; text-align:right; font-weight:600;">{trips_cnt} Trips</td>
+                </tr>
+                <tr style="border-bottom:1px solid #F1F5F9;">
+                    <td style="padding:7px 0; color:#475569;">1. Gross Trip Income</td>
+                    <td style="padding:7px 0; text-align:right; font-weight:600;">{gross_inc:,.0f} MMK</td>
+                </tr>
+                <tr style="border-bottom:1px solid #F1F5F9;">
+                    <td style="padding:7px 0; color:#475569;">2. (-) Total Diesel Cost</td>
+                    <td style="padding:7px 0; text-align:right; color:#DC2626;">-{tot_dsl:,.0f} MMK</td>
+                </tr>
+                <tr style="border-bottom:1px solid #E2E8F0; background:#F8FAFC;">
+                    <td style="padding:7px 4px; font-weight:700;">3. Net Operating Balance</td>
+                    <td style="padding:7px 4px; text-align:right; font-weight:700;">{net_op:,.0f} MMK</td>
+                </tr>
+                <tr style="border-bottom:1px solid #F1F5F9;">
+                    <td style="padding:7px 0; color:#475569;">4. (-) Driver Net Pay (Comm + Sal - Ded)</td>
+                    <td style="padding:7px 0; text-align:right; color:#DC2626;">-{tot_drv:,.0f} MMK</td>
+                </tr>
+                <tr style="border-bottom:1px solid #E2E8F0;">
+                    <td style="padding:7px 0; color:#475569;">5. (-) Maintenance & Vouchers</td>
+                    <td style="padding:7px 0; text-align:right; color:#DC2626;">-{tot_mnt:,.0f} MMK</td>
+                </tr>
+                <tr style="background:#EFF6FF;">
+                    <td style="padding:11px 6px; font-weight:800; color:#1E3A8A; font-size:0.98rem;">OWNER NET BALANCE</td>
+                    <td style="padding:11px 6px; text-align:right; font-weight:800; color:#1E3A8A; font-size:1.08rem;">{own_net:,.0f} MMK</td>
+                </tr>
+            </table>
+        </div>
+        """, unsafe_allow_html=True)
+
+
+# =========================================================
+# PAGE 3: FLEET & RATE MASTER (ADMIN ONLY — MODERN TABS UI)
+# =========================================================
+elif nav_page == "Fleet & Rate Master" and is_admin:
+    st.markdown(f"""
+    <div style="display:flex; align-items:center; justify-content:space-between; background:#FFFFFF; border:1px solid #E2E8F0; border-radius:12px; padding:16px 22px; margin-bottom:18px; box-shadow:0 2px 6px rgba(15,23,42,0.03);">
+        <div style="display:flex; align-items:center; gap:14px;">
+            <div style="background:linear-gradient(135deg, #2563EB, #1D4ED8); width:44px; height:44px; border-radius:10px; display:flex; align-items:center; justify-content:center; color:#FFFFFF; flex-shrink:0; box-shadow:0 4px 10px rgba(37,99,235,0.22);">
+                <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/>
+                    <circle cx="12" cy="12" r="3"/>
+                </svg>
+            </div>
+            <div>
+                <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                    <span style="font-size:1.3rem; font-weight:800; color:#0F172A; line-height:1.2;">Fleet & Rate Master Configuration</span>
+                    <span style="background:#EFF6FF; color:#1D4ED8; border:1px solid #BFDBFE; padding:2px 10px; border-radius:999px; font-weight:700; font-size:0.78rem;">{month_year}</span>
+                </div>
+                <div style="font-size:0.84rem; color:#64748B; margin-top:4px;">
+                    ယာဉ်စာရင်းနှင့် အခြေခံလစာ ပြင်ဆင်ပါက လက်ရှိရွေးထားသော Billing Month (<b style="color:#0F172A;">{month_year}</b>) အတွက်သာ Sync လုပ်ပေးပါမည် (အရင်လဟောင်းများ မပြောင်းလဲပါ)
+                </div>
+            </div>
+        </div>
+    </div>
+    """, unsafe_allow_html=True)
+
+    mk1, mk2, mk3 = st.columns(3, gap="medium")
+    with mk1:
+        st.markdown(f"""
+        <div class="kpi-card" style="display:flex; align-items:center; justify-content:space-between; padding:16px 20px;">
+            <div>
+                <div class="kpi-title" style="margin-bottom:4px;">Registered Vehicles</div>
+                <div class="kpi-value" style="font-size:1.45rem;">{len(vehicles_df)} Vehicles</div>
+                <div class="kpi-sub" style="color:#64748B; margin-top:3px;">Active in Fleet</div>
+            </div>
+            <div style="background:#EFF6FF; border:1px solid #BFDBFE; width:42px; height:42px; border-radius:10px; display:flex; align-items:center; justify-content:center; color:#2563EB; flex-shrink:0;">
+                <svg xmlns="http://www.w3.org/2000/svg" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/>
+                    <path d="M15 18H9"/>
+                    <path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/>
+                    <circle cx="17" cy="18" r="2"/>
+                    <circle cx="7" cy="18" r="2"/>
+                </svg>
+            </div>
+        </div>
+        """, unsafe_allow_html=True)
+
+    with mk2:
+        st.markdown(f"""
+        <div class="kpi-card" style="display:flex; align-items:center; justify-content:space-between; padding:16px 20px;">
+            <div>
+                <div class="kpi-title" style="margin-bottom:4px;">Active Route Rates</div>
+                <div class="kpi-value" style="font-size:1.45rem;">{len(routes_df)} Routes</div>
+                <div class="kpi-sub" style="color:#64748B; margin-top:3px;">Warehouse presets</div>
+            </div>
+            <div style="background:#ECFDF5; border:1px solid #A7F3D0; width:42px; height:42px; border-radius:10px; display:flex; align-items:center; justify-content:center; color:#059669; flex-shrink:0;">
+                <svg xmlns="http://www.w3.org/2000/svg" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/>
+                    <circle cx="12" cy="10" r="3"/>
+                </svg>
+            </div>
+        </div>
+        """, unsafe_allow_html=True)
+
+    with mk3:
+        st.markdown(f"""
+        <div class="kpi-card" style="display:flex; align-items:center; justify-content:space-between; padding:16px 20px;">
+            <div>
+                <div class="kpi-title" style="margin-bottom:4px;">Expense Presets</div>
+                <div class="kpi-value" style="font-size:1.45rem;">{len(exp_presets_df)} Presets</div>
+                <div class="kpi-sub" style="color:#64748B; margin-top:3px;">Standard maintenance</div>
+            </div>
+            <div style="background:#FFFBEB; border:1px solid #FDE68A; width:42px; height:42px; border-radius:10px; display:flex; align-items:center; justify-content:center; color:#D97706; flex-shrink:0;">
+                <svg xmlns="http://www.w3.org/2000/svg" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>
+                </svg>
+            </div>
+        </div>
+        """, unsafe_allow_html=True)
+
+    tab_veh, tab_routes, tab_exp = st.tabs([
+        f"Vehicles & Salary ({len(vehicles_df)})",
+        f"Warehouse Routes ({len(routes_df)})",
+        f"Expense Presets ({len(exp_presets_df)})"
+    ])
+
+    with tab_veh:
+        with st.container(border=True):
+            sv_c1, sv_c2 = st.columns([2, 1], vertical_alignment="center")
+            with sv_c1:
+                veh_search = st.text_input("Search vehicles", placeholder="Search vehicle no., owner, or driver...", label_visibility="collapsed", key="search_veh_master")
+            with sv_c2:
+                st.markdown(f"<div style='text-align:right; color:#64748B; font-size:0.84rem;'>Showing <b>{len(vehicles_df)}</b> registered vehicles</div>", unsafe_allow_html=True)
+
+            with st.expander("+ Add New Vehicle", expanded=False):
+                with st.form("add_veh_master_form", clear_on_submit=True):
+                    vc1, vc2 = st.columns(2)
+                    nv_no = vc1.text_input("Vehicle No. (ဥပမာ - 6D-6342)")
+                    nv_type = vc2.text_input("Vehicle Type (ဥပမာ - Container Truck)")
+                    vc3, vc4, vc5 = st.columns([1.2, 1.2, 1])
+                    nv_own = vc3.text_input("Owner Name", value="Ko Shein Mon")
+                    nv_drv = vc4.text_input("Default Driver")
+                    nv_sal = vc5.number_input("Basic Salary (MMK)", min_value=0, step=10000, value=200000)
+                    with st.container(key="save_new_vehicle"):
+                        if st.form_submit_button("Save New Vehicle", use_container_width=True):
+                            if nv_no.strip():
+                                conn = get_conn()
+                                try:
+                                    cur = conn.cursor()
+                                    cur.execute("""
+                                        INSERT INTO vehicles (vehicle_no, vehicle_type, owner_name, default_driver, basic_salary)
+                                        VALUES (%s, %s, %s, %s, %s)
+                                        ON CONFLICT (vehicle_no) DO UPDATE SET
+                                            vehicle_type = EXCLUDED.vehicle_type,
+                                            owner_name = EXCLUDED.owner_name,
+                                            default_driver = EXCLUDED.default_driver,
+                                            basic_salary = EXCLUDED.basic_salary
+                                    """, (nv_no.strip(), nv_type.strip(), nv_own.strip(), nv_drv.strip(), int(nv_sal)))
+                                    conn.commit()
+                                    cur.close()
+                                except Exception:
+                                    conn.rollback()
+                                    raise
+                                finally:
+                                    release_conn(conn)
+                                st.toast(f"ယာဉ်အမှတ် {nv_no.strip()} ထည့်သွင်းပြီးပါပြီ!")
+                                st.rerun()
+
+            if veh_search.strip():
+                q_v = veh_search.strip().lower()
+                veh_display_df = vehicles_df[
+                    vehicles_df["Vehicle No."].astype(str).str.lower().str.contains(q_v)
+                    | vehicles_df["Vehicle Type"].astype(str).str.lower().str.contains(q_v)
+                    | vehicles_df["Owner Name"].astype(str).str.lower().str.contains(q_v)
+                    | vehicles_df["Default Driver"].astype(str).str.lower().str.contains(q_v)
+                ].copy()
+            else:
+                veh_display_df = vehicles_df.copy()
+
+            veh_view = veh_display_df.copy()
+            veh_view.insert(0, "Sr. No.", range(1, len(veh_view) + 1))
+
+            if veh_search.strip():
+                st.dataframe(
+                    veh_view,
+                    use_container_width=True,
+                    hide_index=True,
+                    column_config={
+                        "Sr. No.": st.column_config.NumberColumn("Sr. No.", width="small"),
+                        "Basic Salary": st.column_config.NumberColumn("Basic Salary (MMK)", format="localized")
+                    }
+                )
+            else:
+                edited_v_raw = st.data_editor(
+                    veh_view,
+                    num_rows="dynamic",
+                    use_container_width=True,
+                    hide_index=True,
+                    column_config={
+                        "Sr. No.": st.column_config.NumberColumn("Sr. No.", disabled=True, width="small"),
+                        "Vehicle No.": st.column_config.TextColumn("Vehicle No.", required=True),
+                        "Vehicle Type": st.column_config.TextColumn("Vehicle Type"),
+                        "Owner Name": st.column_config.TextColumn("Owner Name"),
+                        "Default Driver": st.column_config.TextColumn("Default Driver"),
+                        "Basic Salary": st.column_config.NumberColumn("Basic Salary (MMK)", min_value=0, step=10000, format="localized")
+                    },
+                    key="master_veh_editor"
+                )
+                edited_v_master = edited_v_raw.drop(columns=["Sr. No."], errors="ignore")
+                if not edited_v_master.equals(vehicles_df):
+                    save_vehicles_df(edited_v_master, active_month_year=month_year)
+                    st.toast("ယာဉ်စာရင်းနှင့် လစာနှုန်းထား ချက်ချင်း Updated ဖြစ်ပါပြီ!")
+                    st.rerun()
+
+            if len(vehicles_df) > 0:
+                with st.expander("Edit / Delete Vehicle & Driver Salary", expanded=False):
+                    v_labels = [
+                        f"Sr. {idx + 1}: {r['Vehicle No.']} | Driver: {r['Default Driver'] or '-'} (Salary: {safe_int(r['Basic Salary'], 0):,} MMK)"
+                        for idx, r in vehicles_df.iterrows()
+                    ]
+                    sel_v_idx = st.selectbox("Select Vehicle to Edit", options=list(range(len(vehicles_df))), format_func=lambda i: v_labels[i], key="sel_v_master_edit")
+                    v_sel_row = vehicles_df.iloc[sel_v_idx]
+                    with st.form(f"edit_veh_master_form_{sel_v_idx}"):
+                        ev1, ev2 = st.columns(2)
+                        ev_no = ev1.text_input("Vehicle No.", value=str(v_sel_row["Vehicle No."]), disabled=True)
+                        ev_type = ev2.text_input("Vehicle Type", value=str(v_sel_row["Vehicle Type"] or ""))
+                        ev3, ev4, ev5 = st.columns([1.2, 1.2, 1])
+                        ev_own = ev3.text_input("Owner Name", value=str(v_sel_row["Owner Name"] or ""))
+                        ev_drv = ev4.text_input("Default Driver", value=str(v_sel_row["Default Driver"] or ""))
+                        ev_sal = ev5.number_input("Basic Salary (MMK)", min_value=0, step=10000, value=safe_int(v_sel_row["Basic Salary"], 200000))
+                        vb1, vb2 = st.columns([3, 1])
+                        with vb1:
+                            with st.container(key="sync_salary"):
+                                up_v = st.form_submit_button("Update & Sync Salary Immediately", use_container_width=True)
+                        with vb2:
+                            with st.container(key="delete_vehicle"):
+                                del_v = st.form_submit_button("Delete", use_container_width=True)
+                        if up_v:
+                            up_vdf = vehicles_df.copy()
+                            up_vdf.iloc[sel_v_idx] = {"Vehicle No.": ev_no, "Vehicle Type": ev_type, "Owner Name": ev_own, "Default Driver": ev_drv, "Basic Salary": ev_sal}
+                            save_vehicles_df(up_vdf, active_month_year=month_year)
+                            st.toast(f"{ev_no} ၏ ယာဉ်မောင်းနှင့် လစာနှုန်းထား ({month_year}) Updated ဖြစ်ပါပြီ!")
+                            st.rerun()
+                        if del_v:
+                            up_vdf = vehicles_df.drop(vehicles_df.index[sel_v_idx]).reset_index(drop=True)
+                            save_vehicles_df(up_vdf, active_month_year=month_year)
+                            st.toast(f"{ev_no} ကို ဖျက်လိုက်ပါပြီ!")
+                            st.rerun()
+
+    with tab_routes:
+        with st.container(border=True):
+            sr_c1, sr_c2 = st.columns([2, 1], vertical_alignment="center")
+            with sr_c1:
+                route_search = st.text_input("Search routes", placeholder="Search warehouse or port route...", label_visibility="collapsed", key="search_route_master")
+            with sr_c2:
+                st.markdown(f"<div style='text-align:right; color:#64748B; font-size:0.84rem;'>Showing <b>{len(routes_df)}</b> route rate cards</div>", unsafe_allow_html=True)
+
+            with st.expander("+ Add New Warehouse Route", expanded=False):
+                with st.form("add_route_master_form", clear_on_submit=True):
+                    nr_name = st.text_input("Route Name (ဥပမာ - East Dagon -> Asia World Port)")
+                    rc1, rc2, rc3 = st.columns(3)
+                    nr_base = rc1.number_input("Base Rate", min_value=0, step=5000, value=180000)
+                    nr_fuel = rc2.number_input("Fuel Extra", min_value=0, step=5000, value=30000)
+                    nr_comm = rc3.number_input("Driver Comm.", min_value=0, step=1000, value=15000)
+                    with st.container(key="add_route"):
+                        if st.form_submit_button("Add Route to Rate Card", use_container_width=True):
+                            if nr_name.strip():
+                                conn = get_conn()
+                                try:
+                                    cur = conn.cursor()
+                                    cur.execute("""
+                                        INSERT INTO routes_master (route_name, base_rate, fuel_extra, driver_comm)
+                                        VALUES (%s, %s, %s, %s)
+                                        ON CONFLICT (route_name) DO UPDATE SET
+                                            base_rate = EXCLUDED.base_rate,
+                                            fuel_extra = EXCLUDED.fuel_extra,
+                                            driver_comm = EXCLUDED.driver_comm
+                                    """, (nr_name.strip(), float(nr_base), float(nr_fuel), float(nr_comm)))
+                                    conn.commit()
+                                    cur.close()
+                                except Exception:
+                                    conn.rollback()
+                                    raise
+                                finally:
+                                    release_conn(conn)
+                                st.toast("လမ်းကြောင်းအသစ် ထည့်သွင်းပြီးပါပြီ!")
+                                st.rerun()
+
+            if route_search.strip():
+                q_r = route_search.strip().lower()
+                route_display_df = routes_df[routes_df["Route Name"].astype(str).str.lower().str.contains(q_r)].copy()
+            else:
+                route_display_df = routes_df.copy()
+
+            route_view = route_display_df.copy()
+            route_view.insert(0, "Sr. No.", range(1, len(route_view) + 1))
+
+            if route_search.strip():
+                st.dataframe(
+                    route_view,
+                    use_container_width=True,
+                    hide_index=True,
+                    column_config={
+                        "Sr. No.": st.column_config.NumberColumn("Sr. No.", width="small"),
+                        "Base Rate": st.column_config.NumberColumn("Base Rate (MMK)", format="localized"),
+                        "Fuel Extra": st.column_config.NumberColumn("Fuel Extra (MMK)", format="localized"),
+                        "Driver Comm.": st.column_config.NumberColumn("Driver Comm. (MMK)", format="localized"),
+                    }
+                )
+            else:
+                edited_r_raw = st.data_editor(
+                    route_view,
+                    num_rows="dynamic",
+                    use_container_width=True,
+                    hide_index=True,
+                    column_config={
+                        "Sr. No.": st.column_config.NumberColumn("Sr. No.", disabled=True, width="small"),
+                        "Route Name": st.column_config.TextColumn("Route Name", required=True),
+                        "Base Rate": st.column_config.NumberColumn("Base Rate (MMK)", min_value=0, step=5000, format="localized"),
+                        "Fuel Extra": st.column_config.NumberColumn("Fuel Extra (MMK)", min_value=0, step=5000, format="localized"),
+                        "Driver Comm.": st.column_config.NumberColumn("Driver Comm. (MMK)", min_value=0, step=1000, format="localized"),
+                    },
+                    key="master_route_editor"
+                )
+                edited_r_master = edited_r_raw.drop(columns=["Sr. No."], errors="ignore")
+                if not edited_r_master.equals(routes_df):
+                    save_routes_df(edited_r_master)
+                    st.toast("လမ်းကြောင်းနှုန်းထား ချက်ချင်း Updated ဖြစ်ပါပြီ!")
+                    st.rerun()
+
+            if len(routes_df) > 0:
+                with st.expander("Edit / Delete Warehouse Route Rate", expanded=False):
+                    r_labels = [
+                        f"Sr. {idx + 1}: {r['Route Name']} (Base: {safe_int(r['Base Rate'], 0):,} | Fuel: {safe_int(r['Fuel Extra'], 0):,})"
+                        for idx, r in routes_df.iterrows()
+                    ]
+                    sel_r_idx = st.selectbox("Select Route to Edit", options=list(range(len(routes_df))), format_func=lambda i: r_labels[i], key="sel_r_master_edit")
+                    r_sel_row = routes_df.iloc[sel_r_idx]
+                    with st.form(f"edit_route_master_form_{sel_r_idx}"):
+                        er_name = st.text_input("Route Name", value=str(r_sel_row["Route Name"]))
+                        erc1, erc2, erc3 = st.columns(3)
+                        er_base = erc1.number_input("Base Rate", min_value=0, step=5000, value=safe_int(r_sel_row["Base Rate"], 0))
+                        er_fuel = erc2.number_input("Fuel Extra", min_value=0, step=5000, value=safe_int(r_sel_row["Fuel Extra"], 0))
+                        er_comm = erc3.number_input("Driver Comm.", min_value=0, step=1000, value=safe_int(r_sel_row["Driver Comm."], 0))
+                        rb1, rb2 = st.columns([3, 1])
+                        with rb1:
+                            with st.container(key="update_route"):
+                                up_r = st.form_submit_button("Update Route Rate Immediately", use_container_width=True)
+                        with rb2:
+                            with st.container(key="delete_route"):
+                                del_r = st.form_submit_button("Delete", use_container_width=True)
+                        if up_r and er_name.strip():
+                            up_rdf = routes_df.copy()
+                            up_rdf.iloc[sel_r_idx] = {"Route Name": er_name.strip(), "Base Rate": er_base, "Fuel Extra": er_fuel, "Driver Comm.": er_comm}
+                            save_routes_df(up_rdf)
+                            st.toast("လမ်းကြောင်းနှုန်းထား Updated ဖြစ်ပါပြီ!")
+                            st.rerun()
+                        if del_r:
+                            up_rdf = routes_df.drop(routes_df.index[sel_r_idx]).reset_index(drop=True)
+                            save_routes_df(up_rdf)
+                            st.toast("လမ်းကြောင်းကို ဖျက်လိုက်ပါပြီ!")
+                            st.rerun()
+
+    with tab_exp:
+        with st.container(border=True):
+            se_c1, se_c2 = st.columns([2, 1], vertical_alignment="center")
+            with se_c1:
+                exp_search = st.text_input("Search expense presets", placeholder="Search preset name, category, or description...", label_visibility="collapsed", key="search_exp_master")
+            with se_c2:
+                st.markdown(f"<div style='text-align:right; color:#64748B; font-size:0.84rem;'>Showing <b>{len(exp_presets_df)}</b> expense presets</div>", unsafe_allow_html=True)
+
+            with st.expander("+ Add New Expense Preset", expanded=False):
+                with st.form("add_exp_preset_form", clear_on_submit=True):
+                    ep1, ep2 = st.columns([2, 1])
+                    nep_name = ep1.text_input("Preset Name (ဥပမာ - Battery Replacement / ဘက်ထရီအိုးလဲခြင်း)")
+                    nep_cat = ep2.selectbox("Category", options=["Repair/Service", "Spare Parts/Tyre", "YCDC/Gate Fee", "Other Expense"])
+                    ep3, ep4 = st.columns([2, 1])
+                    nep_desc = ep3.text_input("Default Description (ဘောက်ချာတွင် ပေါ်မည့်စာသား)")
+                    nep_amt = ep4.number_input("Default Amount (MMK)", min_value=0, step=5000, value=50000)
+                    with st.container(key="add_expense_preset"):
+                        if st.form_submit_button("Add Expense Preset", use_container_width=True):
+                            if nep_name.strip():
+                                conn = get_conn()
+                                try:
+                                    cur = conn.cursor()
+                                    cur.execute("""
+                                        INSERT INTO expense_presets (preset_name, category, description, default_amount)
+                                        VALUES (%s, %s, %s, %s)
+                                        ON CONFLICT (preset_name) DO UPDATE SET
+                                            category = EXCLUDED.category,
+                                            description = EXCLUDED.description,
+                                            default_amount = EXCLUDED.default_amount
+                                    """, (nep_name.strip(), nep_cat, nep_desc.strip() or nep_name.strip(), float(nep_amt)))
+                                    conn.commit()
+                                    cur.close()
+                                except Exception:
+                                    conn.rollback()
+                                    raise
+                                finally:
+                                    release_conn(conn)
+                                st.toast("ကားပြင်စရိတ် Preset အသစ် ထည့်သွင်းပြီးပါပြီ!")
+                                st.rerun()
+
+            if exp_search.strip():
+                q_e = exp_search.strip().lower()
+                exp_display_df = exp_presets_df[
+                    exp_presets_df["Preset Name"].astype(str).str.lower().str.contains(q_e)
+                    | exp_presets_df["Category"].astype(str).str.lower().str.contains(q_e)
+                    | exp_presets_df["Description"].astype(str).str.lower().str.contains(q_e)
+                ].copy()
+            else:
+                exp_display_df = exp_presets_df.copy()
+
+            ep_view = exp_display_df.copy()
+            ep_view.insert(0, "Sr. No.", range(1, len(ep_view) + 1))
+
+            if exp_search.strip():
+                st.dataframe(
+                    ep_view,
+                    use_container_width=True,
+                    hide_index=True,
+                    column_config={
+                        "Sr. No.": st.column_config.NumberColumn("Sr. No.", width="small"),
+                        "Default Amount": st.column_config.NumberColumn("Default Amount (MMK)", format="localized"),
+                    }
+                )
+            else:
+                edited_ep_raw = st.data_editor(
+                    ep_view,
+                    num_rows="dynamic",
+                    use_container_width=True,
+                    hide_index=True,
+                    column_config={
+                        "Sr. No.": st.column_config.NumberColumn("Sr. No.", disabled=True, width="small"),
+                        "Preset Name": st.column_config.TextColumn("Preset Name", required=True),
+                        "Category": st.column_config.SelectboxColumn("Category", options=["Repair/Service", "Spare Parts/Tyre", "YCDC/Gate Fee", "Other Expense"]),
+                        "Description": st.column_config.TextColumn("Description"),
+                        "Default Amount": st.column_config.NumberColumn("Default Amount (MMK)", min_value=0, step=1000, format="localized"),
+                    },
+                    key="master_exp_preset_editor"
+                )
+                edited_ep_master = edited_ep_raw.drop(columns=["Sr. No."], errors="ignore")
+                if not edited_ep_master.equals(exp_presets_df):
+                    save_expense_presets_df(edited_ep_master)
+                    st.toast("ကားပြင်စရိတ် ပုံသေနှုန်းထား ချက်ချင်း Updated ဖြစ်ပါပြီ!")
+                    st.rerun()
+
+            if len(exp_presets_df) > 0:
+                with st.expander("Edit / Delete Expense Preset", expanded=False):
+                    ep_labels = [
+                        f"Sr. {idx + 1}: {r['Preset Name']} ({safe_int(r['Default Amount'], 0):,} MMK)"
+                        for idx, r in exp_presets_df.iterrows()
+                    ]
+                    sel_ep_idx = st.selectbox("Select Expense Preset to Edit", options=list(range(len(exp_presets_df))), format_func=lambda i: ep_labels[i], key="sel_ep_master_edit")
+                    ep_sel_row = exp_presets_df.iloc[sel_ep_idx]
+                    with st.form(f"edit_ep_master_form_{sel_ep_idx}"):
+                        eep1, eep2 = st.columns([2, 1])
+                        eep_name = eep1.text_input("Preset Name", value=str(ep_sel_row["Preset Name"]))
+                        cat_opts = ["Repair/Service", "Spare Parts/Tyre", "YCDC/Gate Fee", "Other Expense"]
+                        cur_ep_cat = str(ep_sel_row["Category"] or "Repair/Service")
+                        eep_cat = eep2.selectbox("Category", options=cat_opts, index=cat_opts.index(cur_ep_cat) if cur_ep_cat in cat_opts else 0)
+                        eep3, eep4 = st.columns([2, 1])
+                        eep_desc = eep3.text_input("Default Description", value=str(ep_sel_row["Description"] or ""))
+                        eep_amt = eep4.number_input("Default Amount (MMK)", min_value=0, step=1000, value=safe_int(ep_sel_row["Default Amount"], 0))
+                        epb1, epb2 = st.columns([3, 1])
+                        with epb1:
+                            with st.container(key="update_expense_preset"):
+                                up_ep = st.form_submit_button("Update Expense Preset Immediately", use_container_width=True)
+                        with epb2:
+                            with st.container(key="delete_expense_preset"):
+                                del_ep = st.form_submit_button("Delete", use_container_width=True)
+                        if up_ep and eep_name.strip():
+                            up_epdf = exp_presets_df.copy()
+                            up_epdf.iloc[sel_ep_idx] = {"Preset Name": eep_name.strip(), "Category": eep_cat, "Description": eep_desc.strip(), "Default Amount": eep_amt}
+                            save_expense_presets_df(up_epdf)
+                            st.toast("ကားပြင်စရိတ် Preset Updated ဖြစ်ပါပြီ!")
+                            st.rerun()
+                        if del_ep:
+                            up_epdf = exp_presets_df.drop(exp_presets_df.index[sel_ep_idx]).reset_index(drop=True)
+                            save_expense_presets_df(up_epdf)
+                            st.toast("Preset ကို ဖျက်လိုက်ပါပြီ!")
+                            st.rerun()
+
+
+# =========================================================
+# PAGE 4: REPORTS & EXPORT (Modern SaaS Uniform Layout)
+# =========================================================
+elif nav_page == "Reports & Export":
+    st.markdown(f"""
+    <div style="display:flex; align-items:center; justify-content:space-between; background:#FFFFFF; border:1px solid #E2E8F0; border-radius:12px; padding:16px 22px; margin-bottom:20px; box-shadow:0 2px 6px rgba(15,23,42,0.03);">
+        <div style="display:flex; align-items:center; gap:14px;">
+            <div style="background:#EFF6FF; border:1px solid #BFDBFE; width:44px; height:44px; border-radius:10px; display:flex; align-items:center; justify-content:center; color:#2563EB; flex-shrink:0;">
+                <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                    <polyline points="14 2 14 8 20 8"/>
+                    <line x1="16" y1="13" x2="8" y2="13"/>
+                    <line x1="16" y1="17" x2="8" y2="17"/>
+                    <line x1="10" y1="9" x2="8" y2="9"/>
+                </svg>
+            </div>
+            <div>
+                <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                    <span style="font-size:1.3rem; font-weight:800; color:#0F172A; line-height:1.2;">A4 Print-Ready Reports & Export</span>
+                    <span style="background:#EFF6FF; color:#1D4ED8; border:1px solid #BFDBFE; padding:2px 10px; border-radius:999px; font-weight:700; font-size:0.78rem;">{month_year}</span>
+                </div>
+                <div style="font-size:0.84rem; color:#64748B; margin-top:4px;">
+                    လက်ရှိရွေးချယ်ထားသော ယာဉ် <b style="color:#0F172A;">{selected_vehicle}</b> အတွက် ခရီးစဉ်စာရင်းချုပ် သီးသန့်၊ Pay Slip သီးသန့် (သို့မဟုတ်) ၂ မျိုးတွဲ ဖိုင်များကို စိတ်ကြိုက်ခွဲထုတ်နိုင်ပါသည်
+                </div>
+            </div>
+        </div>
+    </div>
+    """, unsafe_allow_html=True)
+
+    m_clean = month_year.replace("/", "-")
+    c1, c2, c3 = st.columns(3, gap="medium")
+
+    with c1:
+        with st.container(border=True):
+            st.markdown(f"""
+            <div class="report-card-title">
+                <span class="report-num-badge">01</span> Trip & Expense Report
+            </div>
+            <div class="report-card-desc">
+                <b>{selected_vehicle}</b> ({veh_type}) ၏ နေ့စဉ်ခရီးစဉ်ဇယား၊ ကားပြင်စရိတ်နှင့် Owner Net Balance စာရင်းချုပ် <b>(A4 Landscape သီးသန့်)</b>။
+            </div>
+            <div style="height:56px;"></div>
+            <hr class="report-divider"/>
+            """, unsafe_allow_html=True)
+
+            trip_only_xlsx = build_fleet_workbook_from_db(
+                month_year, target_veh=selected_vehicle, include_trip_sheets=True, include_payslips=False
+            )
+            trip_only_name = f"{selected_vehicle}_{m_clean}_Trip_Expense_Report"
+
+            st.download_button(
+                label="Download Excel (.xlsx)",
+                data=trip_only_xlsx,
+                file_name=f"{trip_only_name}.xlsx",
+                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                key="dl_xlsx_trip_only",
+                use_container_width=True
+            )
+            if st.button("Generate PDF", key="btn_pdf_trip_only", use_container_width=True):
+                with st.spinner("Generating Trip Report PDF..."):
+                    try:
+                        pdf_b1 = convert_excel_bytes_to_pdf(trip_only_xlsx, trip_only_name)
+                        st.download_button(
+                            label="Save Trip Report PDF",
+                            data=pdf_b1,
+                            file_name=f"{trip_only_name}.pdf",
+                            mime="application/pdf",
+                            key="dl_pdf_trip_only",
+                            use_container_width=True
+                        )
+                    except Exception as e:
+                        st.error(f"PDF Error: {e}")
+
+    with c2:
+        with st.container(border=True):
+            st.markdown("""
+            <div class="report-card-title">
+                <span class="report-num-badge">02</span> Driver Pay Slips
+            </div>
+            <div class="report-card-desc">
+                ကားအမြတ်စာရင်း မပါဝင်ဘဲ ယာဉ်မောင်းလစာနှင့် လမ်းကြောင်းအလိုက် ကော်မရှင်အသေးစိတ် <b>Pay Slip သီးသန့်</b> (A4 Portrait)။
+            </div>
+            """, unsafe_allow_html=True)
+
+            st.markdown('<div style="background:#F8FAFC; border:1px solid #E2E8F0; border-radius:8px; padding:4px 10px; margin-bottom:4px;">', unsafe_allow_html=True)
+            ps_scope = st.radio(
+                "Pay Slip Scope",
+                options=[f"Single Driver ({selected_vehicle})", "All Drivers (2 per page)"],
+                horizontal=True,
+                label_visibility="collapsed",
+                key="ps_scope_radio"
+            )
+            st.markdown('</div><hr class="report-divider"/>', unsafe_allow_html=True)
+
+            is_single_ps = ps_scope.startswith("Single")
+            ps_target = selected_vehicle if is_single_ps else None
+            ps_name = f"{selected_vehicle}_{m_clean}_PaySlip" if is_single_ps else f"All_Drivers_{m_clean}_PaySlips"
+
+            ps_only_xlsx = build_fleet_workbook_from_db(
+                month_year, target_veh=ps_target, include_trip_sheets=False, include_payslips=True
+            )
+
+            st.download_button(
+                label="Download Excel (.xlsx)",
+                data=ps_only_xlsx,
+                file_name=f"{ps_name}.xlsx",
+                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                key="dl_xlsx_ps_only",
+                use_container_width=True
+            )
+            if st.button("Generate PDF", key="btn_pdf_ps_only", use_container_width=True):
+                with st.spinner("Generating Pay Slip PDF..."):
+                    try:
+                        pdf_b2 = convert_excel_bytes_to_pdf(ps_only_xlsx, ps_name)
+                        st.download_button(
+                            label="Save Pay Slip PDF",
+                            data=pdf_b2,
+                            file_name=f"{ps_name}.pdf",
+                            mime="application/pdf",
+                            key="dl_pdf_ps_only",
+                            use_container_width=True
+                        )
+                    except Exception as e:
+                        st.error(f"PDF Error: {e}")
+
+    with c3:
+        with st.container(border=True):
+            st.markdown(f"""
+            <div class="report-card-title">
+                <span class="report-num-badge">03</span> Combined Full Report
+            </div>
+            <div class="report-card-desc">
+                <b>{selected_vehicle}</b> အတွက် စာမျက်နှာ (၁) တွင် ခရီးစဉ်နှင့် ပြင်ဆင်စရိတ် စာရင်းချုပ် + စာမျက်နှာ (၂) တွင် ယာဉ်မောင်း Pay Slip <b>၂ မျိုးတွဲဖိုင်</b>။
+            </div>
+            <div style="height:56px;"></div>
+            <hr class="report-divider"/>
+            """, unsafe_allow_html=True)
+
+            comb_xlsx = build_fleet_workbook_from_db(
+                month_year, target_veh=selected_vehicle, include_trip_sheets=True, include_payslips=True
+            )
+            comb_name = f"{selected_vehicle}_{m_clean}_Full_Report_And_PaySlip"
+
+            st.download_button(
+                label="Download Excel (.xlsx)",
+                data=comb_xlsx,
+                file_name=f"{comb_name}.xlsx",
+                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                key="dl_xlsx_comb",
+                use_container_width=True
+            )
+            if st.button("Generate PDF", key="btn_pdf_comb", use_container_width=True):
+                with st.spinner("Generating Combined PDF..."):
+                    try:
+                        pdf_b3 = convert_excel_bytes_to_pdf(comb_xlsx, comb_name)
+                        st.download_button(
+                            label="Save Combined PDF",
+                            data=pdf_b3,
+                            file_name=f"{comb_name}.pdf",
+                            mime="application/pdf",
+                            key="dl_pdf_comb",
+                            use_container_width=True
+                        )
+                    except Exception as e:
+                        st.error(f"PDF Error: {e}")
+
+    if is_admin:
+        st.markdown("<div style='height:12px;'></div>", unsafe_allow_html=True)
+        with st.container(border=True):
+            mc_txt, mc_b1, mc_b2 = st.columns([2.2, 1, 1], vertical_alignment="center")
+            with mc_txt:
+                st.markdown(f"""
+                <div style="padding:4px 0;">
+                    <div style="font-size:1.05rem; font-weight:700; color:#0F172A; margin-bottom:4px;">
+                        All-Fleet Consolidated Master Report ({month_year})
+                    </div>
+                    <div style="font-size:0.84rem; color:#64748B;">
+                        ယာဉ်အားလုံး၏ စုစည်းချုပ်ဇယား (<b>Fleet_Summary + Bar Chart</b>)၊ ယာဉ်တစ်စီးချင်းစီ၏ ခရီးစဉ်စာရင်းများနှင့် ယာဉ်မောင်းအားလုံး၏ Pay Slips များ စုစည်းပါဝင်သော Master Workbook ဖိုင်။
+                    </div>
+                </div>
+                """, unsafe_allow_html=True)
+
+            fleet_xlsx = build_fleet_workbook_from_db(
+                month_year, target_veh=None, include_trip_sheets=True, include_payslips=True
+            )
+            fleet_name = f"All_Fleet_Master_Report_{m_clean}"
+
+            with mc_b1:
+                st.download_button(
+                    label="Download Master Excel (.xlsx)",
+                    data=fleet_xlsx,
+                    file_name=f"{fleet_name}.xlsx",
+                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    key="dl_xlsx_all_fleet",
+                    use_container_width=True
+                )
+            with mc_b2:
+                if st.button("Generate Master PDF", key="btn_pdf_all_fleet", use_container_width=True):
+                    with st.spinner("Generating Master PDF..."):
+                        try:
+                            f_pdf = convert_excel_bytes_to_pdf(fleet_xlsx, fleet_name)
+                            st.download_button(
+                                label="Save Master PDF",
+                                data=f_pdf,
+                                file_name=f"{fleet_name}.pdf",
+                                mime="application/pdf",
+                                key="dl_pdf_all_fleet",
+                                use_container_width=True
+                            )
+                        except Exception as e:
+                            st.error(f"PDF Error: {e}")
+
+        st.markdown("<div style='height:32px;'></div>", unsafe_allow_html=True)
