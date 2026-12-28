@@ -336,7 +336,7 @@ st.markdown(
         font-size: 0.88rem !important;
     }}
 
-    /* Active Navigation Pill (Amber Orange Accent - Supports stElementContainer & element-container) */
+    /* Active Navigation Pill */
     section[data-testid="stSidebar"] div.stElementContainer:has(.nav-active-marker) + div.stElementContainer button,
     section[data-testid="stSidebar"] div.element-container:has(.nav-active-marker) + div.element-container button {{
         background-color: #F97316 !important;
@@ -408,7 +408,7 @@ st.markdown(
         color: #F97316 !important;
     }}
 
-    /* Dark Container Card inside Sidebar (Active Period & Vehicle) */
+    /* Dark Container Card inside Sidebar */
     section[data-testid="stSidebar"] div[data-testid="stVerticalBlockBorderWrapper"] {{
         background-color: #202023 !important;
         border: 1px solid #3F3F46 !important;
@@ -1008,6 +1008,7 @@ def esc_html(val, default=""):
 
 
 def dfs_are_equal(df1, df2):
+  """Compare two DataFrames reliably, handling int/float differences like 0 vs 0.0."""
   if df1 is None and df2 is None:
     return True
   if df1 is None or df2 is None:
@@ -1017,10 +1018,18 @@ def dfs_are_equal(df1, df2):
   d1 = df1.copy().reset_index(drop=True)
   d2 = df2.copy().reset_index(drop=True)
   for col in d1.columns:
-    s1 = d1[col].fillna("").astype(str).str.strip()
-    s2 = d2[col].fillna("").astype(str).str.strip()
-    if not s1.equals(s2):
-      return False
+    if pd.api.types.is_numeric_dtype(d1[col]) or pd.api.types.is_numeric_dtype(
+        d2[col]
+    ):
+      n1 = pd.to_numeric(d1[col], errors="coerce").fillna(0.0).round(2)
+      n2 = pd.to_numeric(d2[col], errors="coerce").fillna(0.0).round(2)
+      if not n1.equals(n2):
+        return False
+    else:
+      s1 = d1[col].fillna("").astype(str).str.strip()
+      s2 = d2[col].fillna("").astype(str).str.strip()
+      if not s1.equals(s2):
+        return False
   return True
 
 
@@ -1527,6 +1536,31 @@ def save_expenses_for_vehicle_month(m_yr, veh, edited_df):
     release_conn(conn)
 
 
+def load_all_salary_settings_for_month(m_yr):
+  """Batch-load all salary settings for a given month to avoid N+1 queries."""
+  conn = get_conn()
+  try:
+    cur = conn.cursor()
+    cur.execute(
+        "SELECT vehicle_no, driver_name, owner_name, basic_salary, deductions"
+        " FROM salary_settings WHERE month_year = %s",
+        (m_yr,),
+    )
+    rows = cur.fetchall()
+    cur.close()
+    return {
+        row[0]: {
+            "Driver Name": safe_str(row[1]),
+            "Owner Name": safe_str(row[2]),
+            "Basic Salary": safe_int(row[3], 200000),
+            "Deductions": safe_int(row[4], 0),
+        }
+        for row in rows
+    }
+  finally:
+    release_conn(conn)
+
+
 def load_salary_setting(m_yr, veh, default_driver, default_owner, default_sal):
   conn = get_conn()
   try:
@@ -1626,6 +1660,7 @@ init_db()
 # ---------------------------------------------------------
 def collect_driver_payslips_from_db(m_yr, target_veh=None):
   reg_df = load_vehicles_df()
+  sal_map = load_all_salary_settings_for_month(m_yr)
   vehicles_to_build = (
       [target_veh] if target_veh else reg_df["Vehicle No."].dropna().tolist()
   )
@@ -1633,11 +1668,23 @@ def collect_driver_payslips_from_db(m_yr, target_veh=None):
 
   for idx, veh in enumerate(vehicles_to_build, start=1):
     v_row = reg_df[reg_df["Vehicle No."] == veh]
-    def_own = str(v_row.iloc[0]["Owner Name"]) if not v_row.empty else "Ko Shein Mon"
-    def_drv = str(v_row.iloc[0]["Default Driver"]) if not v_row.empty else "Driver"
+    def_own = (
+        str(v_row.iloc[0]["Owner Name"]) if not v_row.empty else "Ko Shein Mon"
+    )
+    def_drv = (
+        str(v_row.iloc[0]["Default Driver"]) if not v_row.empty else "Driver"
+    )
     def_sal = int(v_row.iloc[0]["Basic Salary"]) if not v_row.empty else 200000
 
-    sal_s = load_salary_setting(m_yr, veh, def_drv, def_own, def_sal)
+    sal_s = sal_map.get(
+        veh,
+        {
+            "Driver Name": def_drv,
+            "Owner Name": def_own,
+            "Basic Salary": def_sal,
+            "Deductions": 0,
+        },
+    )
     t_sub = filter_entry_trips(load_trips_df(m_yr, veh))
 
     valid_trips = (
@@ -2210,9 +2257,7 @@ def populate_vehicle_sheet(
   ws.cell(
       row=tot_r,
       column=1,
-      value=(
-          f"=IF(COUNT(A{start_r}:A{end_r})=0,0,MAX(A{start_r}:A{end_r}))"
-      ),
+      value=f"=IF(COUNT(A{start_r}:A{end_r})=0,0,MAX(A{start_r}:A{end_r}))",
   ).alignment = Alignment(horizontal="center", vertical="center")
   ws.cell(row=tot_r, column=2, value="TOTAL TRIPS").alignment = Alignment(
       horizontal="left", vertical="center"
@@ -2353,7 +2398,13 @@ def populate_vehicle_sheet(
       (r0 + 3, "4. (-) Driver Trip Commission", f"=O{tot_r}", False, False),
       (r0 + 4, "5. (-) Driver Basic Salary", float(basic_sal), False, True),
       (r0 + 5, "6. (-) Driver Deductions / Fines", float(drv_ded), False, True),
-      (r0 + 6, "7. Total Driver Net Pay", f"=P{r0+3}+P{r0+4}-P{r0+5}", True, False),
+      (
+          r0 + 6,
+          "7. Total Driver Net Pay",
+          f"=P{r0+3}+P{r0+4}-P{r0+5}",
+          True,
+          False,
+      ),
       (
           r0 + 7,
           "8. (-) Maintenance & Other Expenses",
@@ -2426,6 +2477,7 @@ def build_fleet_workbook_from_db(
   default_ws = wb.active
 
   reg_df = load_vehicles_df()
+  sal_map = load_all_salary_settings_for_month(m_yr)
   vehicles_to_build = (
       [target_veh] if target_veh else reg_df["Vehicle No."].dropna().tolist()
   )
@@ -2435,12 +2487,24 @@ def build_fleet_workbook_from_db(
     for veh in vehicles_to_build:
       v_row = reg_df[reg_df["Vehicle No."] == veh]
       def_own = (
-          str(v_row.iloc[0]["Owner Name"]) if not v_row.empty else "Ko Shein Mon"
+          str(v_row.iloc[0]["Owner Name"])
+          if not v_row.empty
+          else "Ko Shein Mon"
       )
       def_drv = str(v_row.iloc[0]["Default Driver"]) if not v_row.empty else ""
-      def_sal = int(v_row.iloc[0]["Basic Salary"]) if not v_row.empty else 200000
+      def_sal = (
+          int(v_row.iloc[0]["Basic Salary"]) if not v_row.empty else 200000
+      )
 
-      sal_s = load_salary_setting(m_yr, veh, def_drv, def_own, def_sal)
+      sal_s = sal_map.get(
+          veh,
+          {
+              "Driver Name": def_drv,
+              "Owner Name": def_own,
+              "Basic Salary": def_sal,
+              "Deductions": 0,
+          },
+      )
       t_sub = load_trips_df(m_yr, veh)
       e_sub = load_expenses_df(m_yr, veh)
 
@@ -2640,7 +2704,7 @@ def convert_excel_bytes_to_pdf(xlsx_bytes, base_filename):
     soffice = "/Applications/LibreOffice.app/Contents/MacOS/soffice"
     if not os.path.exists(soffice):
       soffice = "libreoffice"
-    subprocess.run(
+    result = subprocess.run(
         [
             soffice,
             "--headless",
@@ -2650,9 +2714,20 @@ def convert_excel_bytes_to_pdf(xlsx_bytes, base_filename):
             tmpdir,
             xlsx_path,
         ],
-        check=True,
+        capture_output=True,
+        text=True,
+        timeout=60,
     )
-    with open(os.path.join(tmpdir, f"{base_filename}.pdf"), "rb") as pf:
+    if result.returncode != 0:
+      raise RuntimeError(
+          f"LibreOffice PDF conversion failed: {result.stderr or result.stdout}"
+      )
+    pdf_path = os.path.join(tmpdir, f"{base_filename}.pdf")
+    if not os.path.exists(pdf_path):
+      raise FileNotFoundError(
+          "PDF file was not created by LibreOffice."
+      )
+    with open(pdf_path, "rb") as pf:
       return pf.read()
 
 
@@ -2702,7 +2777,9 @@ NAV_ITEMS = [
 allowed_nav = (
     NAV_ITEMS
     if is_admin
-    else [x for x in NAV_ITEMS if x[0] in ["Daily Operations", "Reports & Export"]]
+    else [
+        x for x in NAV_ITEMS if x[0] in ["Daily Operations", "Reports & Export"]
+    ]
 )
 allowed_nav_names = [x[0] for x in allowed_nav]
 if st.session_state["nav_page"] not in allowed_nav_names:
@@ -2921,11 +2998,18 @@ def get_fleet_summary_df(m_yr):
   rows = []
   t_all = load_trips_df(m_yr).fillna(0)
   e_all = load_expenses_df(m_yr).fillna(0)
+  sal_map = load_all_salary_settings_for_month(m_yr)
 
   for _, vrow in vehicles_df.iterrows():
     v_no = vrow["Vehicle No."]
-    sal_d = load_salary_setting(
-        m_yr, v_no, vrow["Default Driver"], vrow["Owner Name"], int(vrow["Basic Salary"])
+    sal_d = sal_map.get(
+        v_no,
+        {
+            "Driver Name": vrow["Default Driver"],
+            "Owner Name": vrow["Owner Name"],
+            "Basic Salary": int(vrow["Basic Salary"]),
+            "Deductions": 0,
+        },
     )
     t_v = (
         filter_entry_trips(t_all[t_all["Vehicle No."] == v_no])
@@ -2957,11 +3041,8 @@ def get_fleet_summary_df(m_yr):
     )
     dsl = float(t_v["Diesel"].sum()) if not t_v.empty else 0.0
     comm = float(t_v["Driver Comm."].sum()) if not t_v.empty else 0.0
-    drv_net = (
-        (comm + sal_d["Basic Salary"] - sal_d["Deductions"])
-        if (t_cnt > 0 or comm > 0 or not t_v.empty)
-        else 0.0
-    )
+    # Consistent with Daily Operations, Pay Slips, and Excel Export:
+    drv_net = float(comm + sal_d["Basic Salary"] - sal_d["Deductions"])
     mnt = float(e_v["Amount"].sum()) if not e_v.empty else 0.0
     net_b = g_inc - dsl - drv_net - mnt
     margin = (net_b / g_inc * 100) if g_inc > 0 else 0.0
@@ -3599,7 +3680,8 @@ elif nav_page == "Daily Operations":
               index=st_opts.index(cur_st) if cur_st in st_opts else 0,
           )
           ed_route = ec3.text_input(
-              "Route (Warehouse)", value=safe_str(sel_row.get("Route (Warehouse)"))
+              "Route (Warehouse)",
+              value=safe_str(sel_row.get("Route (Warehouse)")),
           )
           ed_diesel = ec4.number_input(
               "Diesel (MMK)",
@@ -3915,12 +3997,15 @@ elif nav_page == "Daily Operations":
               st.toast("ဘောက်ချာလိုင်းကို ဖျက်လိုက်ပါပြီ!")
               st.rerun()
 
+  data_changed = False
   if not dfs_are_equal(edited_t, db_trips):
     save_trips_for_vehicle_month(
         month_year, selected_vehicle, driver_input, edited_t
     )
+    data_changed = True
   if not dfs_are_equal(edited_e, db_exp):
     save_expenses_for_vehicle_month(month_year, selected_vehicle, edited_e)
+    data_changed = True
   if (
       owner_input != sal_setting["Owner Name"]
       or driver_input != sal_setting["Driver Name"]
@@ -3928,11 +4013,22 @@ elif nav_page == "Daily Operations":
       or int(d_ded_in) != int(sal_setting["Deductions"])
   ):
     save_salary_setting(
-        month_year, selected_vehicle, driver_input, owner_input, b_sal_in, d_ded_in
+        month_year,
+        selected_vehicle,
+        driver_input,
+        owner_input,
+        b_sal_in,
+        d_ded_in,
     )
+    data_changed = True
+
+  if data_changed:
+    st.rerun()
 
   df_t_num = filter_entry_trips(edited_t)
-  trips_cnt = int((df_t_num["Status"] == "Trip").sum()) if not df_t_num.empty else 0
+  trips_cnt = (
+      int((df_t_num["Status"] == "Trip").sum()) if not df_t_num.empty else 0
+  )
   gross_inc = (
       float(
           df_t_num[[
