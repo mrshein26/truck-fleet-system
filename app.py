@@ -1,11 +1,13 @@
 import base64
 from datetime import date, datetime
+import hashlib
 import html
 import io
 import json
 import os
 import subprocess
 import tempfile
+import warnings
 import openpyxl
 from openpyxl.chart import BarChart, Reference
 from openpyxl.formatting.rule import CellIsRule
@@ -20,6 +22,10 @@ from psycopg2 import pool
 from psycopg2.extras import execute_values
 import streamlit as st
 import streamlit.components.v1 as components
+
+warnings.filterwarnings(
+    "ignore", message="pandas only supports SQLAlchemy connectable"
+)
 
 
 # ---------------------------------------------------------
@@ -333,8 +339,8 @@ st.markdown(
     section[data-testid="stSidebar"] .stButton > button p,
     section[data-testid="stSidebar"] .stButton > button span,
     section[data-testid="stSidebar"] .stButton > button svg {{
-        color: #0F172A !important;
-        fill: #0F172A !important;
+        color: #F8FAFC !important;
+        fill: #F8FAFC !important;
         font-size: 0.88rem !important;
     }}
 
@@ -671,8 +677,19 @@ st.markdown(
 
 
 # ---------------------------------------------------------
-# Authentication Gate (Compact 380px Single Card + Logo)
+# Authentication Gate (SHA-256 Hash Support + Backward Compat)
 # ---------------------------------------------------------
+def hash_password(pwd: str) -> str:
+  return hashlib.sha256(pwd.encode("utf-8")).hexdigest()
+
+
+def verify_password(input_pwd: str, stored_val: str) -> bool:
+  s = str(stored_val)
+  if len(s) == 64 and all(c in "0123456789abcdef" for c in s.lower()):
+    return hash_password(input_pwd) == s.lower()
+  return input_pwd == s
+
+
 def check_authentication():
   if "authenticated_user" not in st.session_state:
     st.session_state["authenticated_user"] = None
@@ -681,9 +698,9 @@ def check_authentication():
     return True
 
   default_users = {
-      "admin": "AdminPass@2026",
-      "user01": "User01@2026",
-      "user02": "User02@2026",
+      "admin": hash_password("AdminPass@2026"),
+      "user01": hash_password("User01@2026"),
+      "user02": hash_password("User02@2026"),
   }
   users_dict = dict(st.secrets.get("users", default_users))
 
@@ -752,7 +769,12 @@ def check_authentication():
   if LOGO_DATA_URI:
     logo_html = f'<img src="{LOGO_DATA_URI}" alt="Genius Truck Portal Logo"/>'
   else:
-    logo_html = '<div style="background:#2563EB;color:#FFF;width:56px;height:56px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:26px;margin:0 auto 10px auto;">G</div>'
+    logo_html = (
+        '<div style="background:#2563EB;color:#FFF;width:56px;height:56px;'
+        "border-radius:14px;display:flex;align-items:center;"
+        "justify-content:center;font-weight:800;font-size:26px;"
+        'margin:0 auto 10px auto;">G</div>'
+    )
 
   with st.form("login_form"):
     st.markdown(
@@ -775,7 +797,7 @@ def check_authentication():
     if st.form_submit_button(
         "Sign In to Genius Truck Portal", use_container_width=True
     ):
-      if u_in in users_dict and str(users_dict[u_in]) == p_in:
+      if u_in in users_dict and verify_password(p_in, users_dict[u_in]):
         st.session_state["authenticated_user"] = u_in
         if u_in != "admin":
           st.session_state["nav_page"] = "Daily Operations"
@@ -790,7 +812,7 @@ if not check_authentication():
 
 
 # ---------------------------------------------------------
-# Supabase (PostgreSQL) Connection Pooling & Schema Init
+# Supabase (PostgreSQL) Connection Pooling & Stale Conn Recovery
 # ---------------------------------------------------------
 @st.cache_resource
 def get_db_pool():
@@ -808,15 +830,35 @@ def get_db_pool():
 
 
 def get_conn():
-  return get_db_pool().getconn()
+  p = get_db_pool()
+  conn = p.getconn()
+  try:
+    if conn.closed:
+      raise psycopg2.InterfaceError("Connection closed")
+    with conn.cursor() as cur:
+      cur.execute("SELECT 1")
+  except Exception:
+    try:
+      p.putconn(conn, close=True)
+    except Exception:
+      pass
+    db_url = st.secrets.get("DATABASE_URL", os.environ.get("DATABASE_URL", ""))
+    kwargs = {"dsn": db_url}
+    if "sslmode=" not in db_url:
+      kwargs["sslmode"] = "require"
+    conn = psycopg2.connect(**kwargs)
+  return conn
 
 
 def release_conn(conn):
   if conn:
     try:
-      get_db_pool().putconn(conn)
+      get_db_pool().putconn(conn, close=bool(conn.closed))
     except Exception:
-      pass
+      try:
+        conn.close()
+      except Exception:
+        pass
 
 
 @st.cache_resource
@@ -870,7 +912,9 @@ def init_db():
                 day_over DOUBLE PRECISION,
                 diesel DOUBLE PRECISION,
                 driver_comm DOUBLE PRECISION,
-                remark TEXT
+                remark TEXT,
+                updated_by TEXT,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             )
         """)
 
@@ -883,9 +927,21 @@ def init_db():
                 category TEXT,
                 description TEXT,
                 voucher_no TEXT,
-                amount DOUBLE PRECISION
+                amount DOUBLE PRECISION,
+                updated_by TEXT,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             )
         """)
+
+    # Safe migrations for existing databases
+    for tbl in ["trips", "expenses"]:
+      cur.execute(
+          f"ALTER TABLE {tbl} ADD COLUMN IF NOT EXISTS updated_by TEXT"
+      )
+      cur.execute(
+          f"ALTER TABLE {tbl} ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP"
+          " DEFAULT CURRENT_TIMESTAMP"
+      )
 
     cur.execute("""
             CREATE TABLE IF NOT EXISTS salary_settings (
@@ -1019,7 +1075,6 @@ def esc_html(val, default=""):
 
 
 def dfs_are_equal(df1, df2):
-  """Compare two DataFrames reliably, handling int/float differences like 0 vs 0.0."""
   if df1 is None and df2 is None:
     return True
   if df1 is None or df2 is None:
@@ -1114,6 +1169,10 @@ def filter_entry_expenses(df):
   )
 
 
+# ---------------------------------------------------------
+# Cached Master Loaders & Database CRUD Functions
+# ---------------------------------------------------------
+@st.cache_data(ttl=60)
 def load_vehicles_df():
   conn = get_conn()
   try:
@@ -1158,11 +1217,12 @@ def save_vehicles_df(df, active_month_year=None):
   conn = get_conn()
   try:
     cur = conn.cursor()
-    cur.execute("DELETE FROM vehicles")
     rows = []
+    valid_keys = []
     for _, r in df.iterrows():
       v_no = safe_str(r.get("Vehicle No."))
       if v_no:
+        valid_keys.append(v_no)
         rows.append((
             v_no,
             safe_str(r.get("Vehicle Type")),
@@ -1173,9 +1233,20 @@ def save_vehicles_df(df, active_month_year=None):
     if rows:
       execute_values(
           cur,
-          "INSERT INTO vehicles (vehicle_no, vehicle_type, owner_name,"
-          " default_driver, basic_salary) VALUES %s",
+          """
+          INSERT INTO vehicles (vehicle_no, vehicle_type, owner_name, default_driver, basic_salary)
+          VALUES %s
+          ON CONFLICT (vehicle_no) DO UPDATE SET
+              vehicle_type = EXCLUDED.vehicle_type,
+              owner_name = EXCLUDED.owner_name,
+              default_driver = EXCLUDED.default_driver,
+              basic_salary = EXCLUDED.basic_salary
+          """,
           rows,
+      )
+    if valid_keys:
+      cur.execute(
+          "DELETE FROM vehicles WHERE vehicle_no NOT IN %s", (tuple(valid_keys),)
       )
     conn.commit()
     cur.close()
@@ -1184,10 +1255,12 @@ def save_vehicles_df(df, active_month_year=None):
     raise
   finally:
     release_conn(conn)
+  st.cache_data.clear()
   if active_month_year:
     sync_vehicle_master_to_salary_settings(df, active_month_year)
 
 
+@st.cache_data(ttl=60)
 def load_routes_df():
   conn = get_conn()
   try:
@@ -1205,11 +1278,12 @@ def save_routes_df(df):
   conn = get_conn()
   try:
     cur = conn.cursor()
-    cur.execute("DELETE FROM routes_master")
     rows = []
+    valid_keys = []
     for _, r in df.iterrows():
       r_name = safe_str(r.get("Route Name"))
       if r_name:
+        valid_keys.append(r_name)
         rows.append((
             r_name,
             float(pd.to_numeric(r.get("Base Rate", 0), errors="coerce") or 0),
@@ -1221,9 +1295,20 @@ def save_routes_df(df):
     if rows:
       execute_values(
           cur,
-          "INSERT INTO routes_master (route_name, base_rate, fuel_extra,"
-          " driver_comm) VALUES %s",
+          """
+          INSERT INTO routes_master (route_name, base_rate, fuel_extra, driver_comm)
+          VALUES %s
+          ON CONFLICT (route_name) DO UPDATE SET
+              base_rate = EXCLUDED.base_rate,
+              fuel_extra = EXCLUDED.fuel_extra,
+              driver_comm = EXCLUDED.driver_comm
+          """,
           rows,
+      )
+    if valid_keys:
+      cur.execute(
+          "DELETE FROM routes_master WHERE route_name NOT IN %s",
+          (tuple(valid_keys),),
       )
     conn.commit()
     cur.close()
@@ -1232,8 +1317,10 @@ def save_routes_df(df):
     raise
   finally:
     release_conn(conn)
+  st.cache_data.clear()
 
 
+@st.cache_data(ttl=60)
 def load_expense_presets_df():
   conn = get_conn()
   try:
@@ -1251,11 +1338,12 @@ def save_expense_presets_df(df):
   conn = get_conn()
   try:
     cur = conn.cursor()
-    cur.execute("DELETE FROM expense_presets")
     rows = []
+    valid_keys = []
     for _, r in df.iterrows():
       p_name = safe_str(r.get("Preset Name"))
       if p_name:
+        valid_keys.append(p_name)
         rows.append((
             p_name,
             safe_str(r.get("Category"), "Repair/Service"),
@@ -1267,9 +1355,20 @@ def save_expense_presets_df(df):
     if rows:
       execute_values(
           cur,
-          "INSERT INTO expense_presets (preset_name, category, description,"
-          " default_amount) VALUES %s",
+          """
+          INSERT INTO expense_presets (preset_name, category, description, default_amount)
+          VALUES %s
+          ON CONFLICT (preset_name) DO UPDATE SET
+              category = EXCLUDED.category,
+              description = EXCLUDED.description,
+              default_amount = EXCLUDED.default_amount
+          """,
           rows,
+      )
+    if valid_keys:
+      cur.execute(
+          "DELETE FROM expense_presets WHERE preset_name NOT IN %s",
+          (tuple(valid_keys),),
       )
     conn.commit()
     cur.close()
@@ -1278,16 +1377,17 @@ def save_expense_presets_df(df):
     raise
   finally:
     release_conn(conn)
+  st.cache_data.clear()
 
 
-def insert_single_expense(m_yr, veh, exp_dict):
+def insert_single_expense(m_yr, veh, exp_dict, actor="system"):
   conn = get_conn()
   try:
     cur = conn.cursor()
     cur.execute(
         """
-            INSERT INTO expenses (month_year, vehicle_no, exp_date, category, description, voucher_no, amount)
-            VALUES (%s, %s, %s, %s, %s, %s, %s)
+            INSERT INTO expenses (month_year, vehicle_no, exp_date, category, description, voucher_no, amount, updated_by, updated_at)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, CURRENT_TIMESTAMP)
         """,
         (
             m_yr,
@@ -1297,6 +1397,7 @@ def insert_single_expense(m_yr, veh, exp_dict):
             safe_str(exp_dict.get("Description")),
             safe_str(exp_dict.get("Voucher No.")),
             float(exp_dict.get("Amount") or 0),
+            actor,
         ),
     )
     conn.commit()
@@ -1351,7 +1452,7 @@ def load_trips_df(m_yr=None, veh=None):
     release_conn(conn)
 
 
-def insert_single_trip(m_yr, veh, driver_name, trip_dict):
+def insert_single_trip(m_yr, veh, driver_name, trip_dict, actor="system"):
   conn = get_conn()
   try:
     cur = conn.cursor()
@@ -1360,8 +1461,8 @@ def insert_single_trip(m_yr, veh, driver_name, trip_dict):
             INSERT INTO trips (
                 month_year, vehicle_no, driver_name, trip_date, status, route,
                 base_rate, fuel_extra, empty_fee, empty_night, night_over, day_over,
-                diesel, driver_comm, remark
-            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                diesel, driver_comm, remark, updated_by, updated_at
+            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, CURRENT_TIMESTAMP)
         """,
         (
             m_yr,
@@ -1379,6 +1480,7 @@ def insert_single_trip(m_yr, veh, driver_name, trip_dict):
             float(trip_dict.get("Diesel") or 0),
             float(trip_dict.get("Driver Comm.") or 0),
             safe_str(trip_dict.get("Remark")),
+            actor,
         ),
     )
     conn.commit()
@@ -1390,7 +1492,9 @@ def insert_single_trip(m_yr, veh, driver_name, trip_dict):
     release_conn(conn)
 
 
-def save_trips_for_vehicle_month(m_yr, veh, driver_name, edited_df):
+def save_trips_for_vehicle_month(
+    m_yr, veh, driver_name, edited_df, actor="system"
+):
   conn = get_conn()
   try:
     cur = conn.cursor()
@@ -1446,6 +1550,7 @@ def save_trips_for_vehicle_month(m_yr, veh, driver_name, edited_df):
           d_val,
           c_val,
           rem_val,
+          actor,
       ))
     if rows:
       execute_values(
@@ -1454,7 +1559,7 @@ def save_trips_for_vehicle_month(m_yr, veh, driver_name, edited_df):
                 INSERT INTO trips (
                     month_year, vehicle_no, driver_name, trip_date, status, route,
                     base_rate, fuel_extra, empty_fee, empty_night, night_over, day_over,
-                    diesel, driver_comm, remark
+                    diesel, driver_comm, remark, updated_by
                 ) VALUES %s
             """,
           rows,
@@ -1506,7 +1611,7 @@ def load_expenses_df(m_yr=None, veh=None):
     release_conn(conn)
 
 
-def save_expenses_for_vehicle_month(m_yr, veh, edited_df):
+def save_expenses_for_vehicle_month(m_yr, veh, edited_df, actor="system"):
   conn = get_conn()
   try:
     cur = conn.cursor()
@@ -1528,12 +1633,12 @@ def save_expenses_for_vehicle_month(m_yr, veh, edited_df):
           if pd.notna(dt_val)
           else date.today().strftime("%Y-%m-%d")
       )
-      rows.append((m_yr, veh, dt_str, cat, desc, vouch, amt))
+      rows.append((m_yr, veh, dt_str, cat, desc, vouch, amt, actor))
     if rows:
       execute_values(
           cur,
           """
-                INSERT INTO expenses (month_year, vehicle_no, exp_date, category, description, voucher_no, amount)
+                INSERT INTO expenses (month_year, vehicle_no, exp_date, category, description, voucher_no, amount, updated_by)
                 VALUES %s
             """,
           rows,
@@ -1548,7 +1653,6 @@ def save_expenses_for_vehicle_month(m_yr, veh, edited_df):
 
 
 def load_all_salary_settings_for_month(m_yr):
-  """Batch-load all salary settings for a given month to avoid N+1 queries."""
   conn = get_conn()
   try:
     cur = conn.cursor()
@@ -1658,9 +1762,159 @@ def export_full_json_backup():
             "SELECT * FROM salary_settings", conn
         ).to_dict(orient="records"),
     }
-    return json.dumps(backup_data, ensure_ascii=False, indent=2)
+    return json.dumps(backup_data, ensure_ascii=False, indent=2, default=str)
   finally:
     release_conn(conn)
+
+
+def restore_full_json_backup(json_bytes):
+  data = json.loads(json_bytes.decode("utf-8"))
+  conn = get_conn()
+  try:
+    cur = conn.cursor()
+    if "vehicles" in data:
+      cur.execute("DELETE FROM vehicles")
+      rows = [
+          (
+              r.get("vehicle_no"),
+              r.get("vehicle_type"),
+              r.get("owner_name"),
+              r.get("default_driver"),
+              safe_int(r.get("basic_salary"), 200000),
+          )
+          for r in data["vehicles"]
+          if r.get("vehicle_no")
+      ]
+      if rows:
+        execute_values(
+            cur,
+            "INSERT INTO vehicles (vehicle_no, vehicle_type, owner_name,"
+            " default_driver, basic_salary) VALUES %s",
+            rows,
+        )
+    if "routes_master" in data:
+      cur.execute("DELETE FROM routes_master")
+      rows = [
+          (
+              r.get("route_name"),
+              float(r.get("base_rate") or 0),
+              float(r.get("fuel_extra") or 0),
+              float(r.get("driver_comm") or 0),
+          )
+          for r in data["routes_master"]
+          if r.get("route_name")
+      ]
+      if rows:
+        execute_values(
+            cur,
+            "INSERT INTO routes_master (route_name, base_rate, fuel_extra,"
+            " driver_comm) VALUES %s",
+            rows,
+        )
+    if "expense_presets" in data:
+      cur.execute("DELETE FROM expense_presets")
+      rows = [
+          (
+              r.get("preset_name"),
+              r.get("category"),
+              r.get("description"),
+              float(r.get("default_amount") or 0),
+          )
+          for r in data["expense_presets"]
+          if r.get("preset_name")
+      ]
+      if rows:
+        execute_values(
+            cur,
+            "INSERT INTO expense_presets (preset_name, category, description,"
+            " default_amount) VALUES %s",
+            rows,
+        )
+    if "trips" in data:
+      cur.execute("DELETE FROM trips")
+      rows = [
+          (
+              r.get("month_year"),
+              r.get("vehicle_no"),
+              r.get("driver_name"),
+              r.get("trip_date"),
+              r.get("status"),
+              r.get("route"),
+              float(r.get("base_rate") or 0),
+              float(r.get("fuel_extra") or 0),
+              float(r.get("empty_fee") or 0),
+              float(r.get("empty_night") or 0),
+              float(r.get("night_over") or 0),
+              float(r.get("day_over") or 0),
+              float(r.get("diesel") or 0),
+              float(r.get("driver_comm") or 0),
+              r.get("remark"),
+              r.get("updated_by", "restore"),
+          )
+          for r in data["trips"]
+      ]
+      if rows:
+        execute_values(
+            cur,
+            """
+            INSERT INTO trips (
+                month_year, vehicle_no, driver_name, trip_date, status, route,
+                base_rate, fuel_extra, empty_fee, empty_night, night_over, day_over,
+                diesel, driver_comm, remark, updated_by
+            ) VALUES %s
+            """,
+            rows,
+        )
+    if "expenses" in data:
+      cur.execute("DELETE FROM expenses")
+      rows = [
+          (
+              r.get("month_year"),
+              r.get("vehicle_no"),
+              r.get("exp_date"),
+              r.get("category"),
+              r.get("description"),
+              r.get("voucher_no"),
+              float(r.get("amount") or 0),
+              r.get("updated_by", "restore"),
+          )
+          for r in data["expenses"]
+      ]
+      if rows:
+        execute_values(
+            cur,
+            "INSERT INTO expenses (month_year, vehicle_no, exp_date, category,"
+            " description, voucher_no, amount, updated_by) VALUES %s",
+            rows,
+        )
+    if "salary_settings" in data:
+      cur.execute("DELETE FROM salary_settings")
+      rows = [
+          (
+              r.get("month_year"),
+              r.get("vehicle_no"),
+              r.get("driver_name"),
+              r.get("owner_name"),
+              safe_int(r.get("basic_salary"), 200000),
+              safe_int(r.get("deductions"), 0),
+          )
+          for r in data["salary_settings"]
+      ]
+      if rows:
+        execute_values(
+            cur,
+            "INSERT INTO salary_settings (month_year, vehicle_no, driver_name,"
+            " owner_name, basic_salary, deductions) VALUES %s",
+            rows,
+        )
+    conn.commit()
+    cur.close()
+  except Exception:
+    conn.rollback()
+    raise
+  finally:
+    release_conn(conn)
+  st.cache_data.clear()
 
 
 init_db()
@@ -1668,10 +1922,12 @@ init_db()
 
 # ---------------------------------------------------------
 # Driver Pay Slip Data Builder & 2-Up A4 Portrait Sheet
+# (Batch Query — Fixes N+1 Performance Issue)
 # ---------------------------------------------------------
-def collect_driver_payslips_from_db(m_yr, target_veh=None):
+def collect_driver_payslips_from_db(m_yr, target_veh=None, preloaded_trips=None):
   reg_df = load_vehicles_df()
   sal_map = load_all_salary_settings_for_month(m_yr)
+  t_all = preloaded_trips if preloaded_trips is not None else load_trips_df(m_yr)
   vehicles_to_build = (
       [target_veh] if target_veh else reg_df["Vehicle No."].dropna().tolist()
   )
@@ -1696,7 +1952,11 @@ def collect_driver_payslips_from_db(m_yr, target_veh=None):
             "Deductions": 0,
         },
     )
-    t_sub = filter_entry_trips(load_trips_df(m_yr, veh))
+    t_sub = (
+        filter_entry_trips(t_all[t_all["Vehicle No."] == veh])
+        if not t_all.empty
+        else pd.DataFrame()
+    )
 
     valid_trips = (
         t_sub[t_sub["Status"] == "Trip"].copy()
@@ -2478,7 +2738,7 @@ def populate_vehicle_sheet(
   for ci, w in col_widths.items():
     ws.column_dimensions[get_column_letter(ci)].width = w
 
-  return tot_r, exp_tot_r, r0 + 8
+  return tot_r, exp_tot_r, r0 + 6, r0 + 8
 
 
 def build_fleet_workbook_from_db(
@@ -2489,6 +2749,13 @@ def build_fleet_workbook_from_db(
 
   reg_df = load_vehicles_df()
   sal_map = load_all_salary_settings_for_month(m_yr)
+  t_all = load_trips_df(m_yr, target_veh) if target_veh else load_trips_df(m_yr)
+  e_all = (
+      load_expenses_df(m_yr, target_veh)
+      if target_veh
+      else load_expenses_df(m_yr)
+  )
+
   vehicles_to_build = (
       [target_veh] if target_veh else reg_df["Vehicle No."].dropna().tolist()
   )
@@ -2516,12 +2783,20 @@ def build_fleet_workbook_from_db(
               "Deductions": 0,
           },
       )
-      t_sub = load_trips_df(m_yr, veh)
-      e_sub = load_expenses_df(m_yr, veh)
+      t_sub = (
+          t_all[t_all["Vehicle No."] == veh].copy()
+          if not t_all.empty
+          else pd.DataFrame()
+      )
+      e_sub = (
+          e_all[e_all["Vehicle No."] == veh].copy()
+          if not e_all.empty
+          else pd.DataFrame()
+      )
 
       safe_sheet_name = veh.replace("/", "-")[:31]
       ws = wb.create_sheet(title=safe_sheet_name)
-      tot_r, exp_tot_r, owner_net_r = populate_vehicle_sheet(
+      tot_r, exp_tot_r, driver_net_r, owner_net_r = populate_vehicle_sheet(
           ws,
           veh,
           m_yr,
@@ -2538,6 +2813,7 @@ def build_fleet_workbook_from_db(
           sal_s["Driver Name"],
           tot_r,
           exp_tot_r,
+          driver_net_r,
           owner_net_r,
       ))
 
@@ -2596,9 +2872,15 @@ def build_fleet_workbook_from_db(
         )
         c.border = grid_b
 
-      for idx, (veh, s_name, drv, tot_r, exp_tot_r, owner_net_r) in enumerate(
-          sheet_refs
-      ):
+      for idx, (
+          veh,
+          s_name,
+          drv,
+          tot_r,
+          exp_tot_r,
+          driver_net_r,
+          owner_net_r,
+      ) in enumerate(sheet_refs):
         r = 4 + idx
         ws_sum.row_dimensions[r].height = 20
         q_s = f"'{s_name}'"
@@ -2618,7 +2900,7 @@ def build_fleet_workbook_from_db(
             row=r, column=5, value=f"={q_s}!M{tot_r}"
         ).number_format = "#,##0"
         ws_sum.cell(
-            row=r, column=6, value=f"={q_s}!P{owner_net_r - 2}"
+            row=r, column=6, value=f"={q_s}!P{driver_net_r}"
         ).number_format = "#,##0"
         ws_sum.cell(
             row=r, column=7, value=f"={q_s}!G{exp_tot_r}"
@@ -2696,7 +2978,9 @@ def build_fleet_workbook_from_db(
         ws_sum.column_dimensions[get_column_letter(ci)].width = w
 
   if include_payslips:
-    payslips = collect_driver_payslips_from_db(m_yr, target_veh=target_veh)
+    payslips = collect_driver_payslips_from_db(
+        m_yr, target_veh=target_veh, preloaded_trips=t_all
+    )
     add_driver_payslip_sheet(wb, payslips)
 
   if len(wb.sheetnames) > 1:
@@ -2735,9 +3019,7 @@ def convert_excel_bytes_to_pdf(xlsx_bytes, base_filename):
       )
     pdf_path = os.path.join(tmpdir, f"{base_filename}.pdf")
     if not os.path.exists(pdf_path):
-      raise FileNotFoundError(
-          "PDF file was not created by LibreOffice."
-      )
+      raise FileNotFoundError("PDF file was not created by LibreOffice.")
     with open(pdf_path, "rb") as pf:
       return pf.read()
 
@@ -2987,6 +3269,24 @@ with st.sidebar:
           mime="application/json",
           use_container_width=True,
       )
+
+    if not is_mini:
+      with st.expander("Restore JSON Backup", expanded=False):
+        up_json = st.file_uploader(
+            "Upload Backup JSON", type=["json"], key="sb_restore_uploader"
+        )
+        if up_json is not None:
+          if st.button(
+              "Confirm Restore",
+              use_container_width=True,
+              key="btn_sb_confirm_restore",
+          ):
+            try:
+              restore_full_json_backup(up_json.getvalue())
+              st.success("Backup ပြန်လည်တင်သွင်းပြီးပါပြီ!")
+              st.rerun()
+            except Exception as e:
+              st.error(f"Restore Failed: {e}")
 
   st.markdown('<div class="util-logout-marker"></div>', unsafe_allow_html=True)
   if st.button(
@@ -3492,6 +3792,9 @@ elif nav_page == "Daily Operations":
         unsafe_allow_html=True,
     )
 
+  trips_ed_key = f"trips_ed_{selected_vehicle}_{month_year}"
+  exp_ed_key = f"exp_ed_{selected_vehicle}_{month_year}"
+
   with st.expander(
       "+ Quick Add Trip (ဂိုဒေါင်လမ်းကြောင်း ရွေးရုံဖြင့် နှုန်းထား"
       " အလိုအလျောက်ဖြည့်ရန်)",
@@ -3566,7 +3869,9 @@ elif nav_page == "Daily Operations":
                 "Driver Comm.": q_comm,
                 "Remark": q_rem,
             },
+            actor=current_user,
         )
+        st.session_state.pop(trips_ed_key, None)
         st.toast("ခရီးစဉ်အသစ်ကို Cloud Database ထဲသို့ သိမ်းဆည်းပြီးပါပြီ!")
         st.rerun()
 
@@ -3650,7 +3955,7 @@ elif nav_page == "Daily Operations":
             ),
             "Remark": st.column_config.TextColumn("Remark", width="medium"),
         },
-        key=f"trips_ed_{selected_vehicle}_{month_year}",
+        key=trips_ed_key,
     )
     edited_t = edited_t_raw.drop(columns=["Sr. No."], errors="ignore")
 
@@ -3782,8 +4087,13 @@ elif nav_page == "Daily Operations":
                 "Remark": ed_rem,
             }
             save_trips_for_vehicle_month(
-                month_year, selected_vehicle, driver_input, updated_df
+                month_year,
+                selected_vehicle,
+                driver_input,
+                updated_df,
+                actor=current_user,
             )
+            st.session_state.pop(trips_ed_key, None)
             st.toast(f"Sr. {sel_trip_idx + 1} ကို ပြင်ဆင်ပြီးပါပြီ!")
             st.rerun()
 
@@ -3792,8 +4102,13 @@ elif nav_page == "Daily Operations":
                 edited_t.index[sel_trip_idx]
             ).reset_index(drop=True)
             save_trips_for_vehicle_month(
-                month_year, selected_vehicle, driver_input, updated_df
+                month_year,
+                selected_vehicle,
+                driver_input,
+                updated_df,
+                actor=current_user,
             )
+            st.session_state.pop(trips_ed_key, None)
             st.toast(f"Sr. {sel_trip_idx + 1} ကို ဖျက်လိုက်ပါပြီ!")
             st.rerun()
 
@@ -3853,7 +4168,9 @@ elif nav_page == "Daily Operations":
                 "Voucher No.": e_voucher,
                 "Amount": e_amount,
             },
+            actor=current_user,
         )
+        st.session_state.pop(exp_ed_key, None)
         st.toast("ကားပြင်စရိတ် / ဘောက်ချာအသစ်ကို သိမ်းဆည်းပြီးပါပြီ!")
         st.rerun()
 
@@ -3908,7 +4225,7 @@ elif nav_page == "Daily Operations":
                   "Amount (MMK)", min_value=0, step=1000, format="localized"
               ),
           },
-          key=f"exp_ed_{selected_vehicle}_{month_year}",
+          key=exp_ed_key,
       )
       edited_e = edited_e_raw.drop(columns=["Sr. No."], errors="ignore")
 
@@ -3993,8 +4310,9 @@ elif nav_page == "Daily Operations":
                   "Amount": xe_amt,
               }
               save_expenses_for_vehicle_month(
-                  month_year, selected_vehicle, up_edf
+                  month_year, selected_vehicle, up_edf, actor=current_user
               )
+              st.session_state.pop(exp_ed_key, None)
               st.toast("ဘောက်ချာလိုင်းကို ပြင်ဆင်ပြီးပါပြီ!")
               st.rerun()
             if del_ebtn:
@@ -4002,19 +4320,24 @@ elif nav_page == "Daily Operations":
                   drop=True
               )
               save_expenses_for_vehicle_month(
-                  month_year, selected_vehicle, up_edf
+                  month_year, selected_vehicle, up_edf, actor=current_user
               )
+              st.session_state.pop(exp_ed_key, None)
               st.toast("ဘောက်ချာလိုင်းကို ဖျက်လိုက်ပါပြီ!")
               st.rerun()
 
   data_changed = False
   if not dfs_are_equal(edited_t, db_trips):
     save_trips_for_vehicle_month(
-        month_year, selected_vehicle, driver_input, edited_t
+        month_year, selected_vehicle, driver_input, edited_t, actor=current_user
     )
+    st.session_state.pop(trips_ed_key, None)
     data_changed = True
   if not dfs_are_equal(edited_e, db_exp):
-    save_expenses_for_vehicle_month(month_year, selected_vehicle, edited_e)
+    save_expenses_for_vehicle_month(
+        month_year, selected_vehicle, edited_e, actor=current_user
+    )
+    st.session_state.pop(exp_ed_key, None)
     data_changed = True
   if (
       owner_input != sal_setting["Owner Name"]
@@ -4273,6 +4596,7 @@ elif nav_page == "Fleet & Rate Master" and is_admin:
                 raise
               finally:
                 release_conn(conn)
+              st.cache_data.clear()
               st.toast(f"ယာဉ်အမှတ် {nv_no.strip()} ထည့်သွင်းပြီးပါပြီ!")
               st.rerun()
 
@@ -4343,6 +4667,7 @@ elif nav_page == "Fleet & Rate Master" and is_admin:
         )
         if not dfs_are_equal(edited_v_master, vehicles_df):
           save_vehicles_df(edited_v_master, active_month_year=month_year)
+          st.session_state.pop("master_veh_editor", None)
           st.toast("ယာဉ်စာရင်းနှင့် လစာနှုန်းထား ချက်ချင်း Updated ဖြစ်ပါပြီ!")
           st.rerun()
 
@@ -4408,6 +4733,7 @@ elif nav_page == "Fleet & Rate Master" and is_admin:
                   "Basic Salary": ev_sal,
               }
               save_vehicles_df(up_vdf, active_month_year=month_year)
+              st.session_state.pop("master_veh_editor", None)
               st.toast(
                   f"{ev_no} ၏ ယာဉ်မောင်းနှင့် လစာနှုန်းထား ({month_year}) Updated"
                   " ဖြစ်ပါပြီ!"
@@ -4418,6 +4744,7 @@ elif nav_page == "Fleet & Rate Master" and is_admin:
                   drop=True
               )
               save_vehicles_df(up_vdf, active_month_year=month_year)
+              st.session_state.pop("master_veh_editor", None)
               st.toast(f"{ev_no} ကို ဖျက်လိုက်ပါပြီ!")
               st.rerun()
 
@@ -4487,6 +4814,7 @@ elif nav_page == "Fleet & Rate Master" and is_admin:
                 raise
               finally:
                 release_conn(conn)
+              st.cache_data.clear()
               st.toast("လမ်းကြောင်းအသစ် ထည့်သွင်းပြီးပါပြီ!")
               st.rerun()
 
@@ -4560,6 +4888,7 @@ elif nav_page == "Fleet & Rate Master" and is_admin:
         )
         if not dfs_are_equal(edited_r_master, routes_df):
           save_routes_df(edited_r_master)
+          st.session_state.pop("master_route_editor", None)
           st.toast("လမ်းကြောင်းနှုန်းထား ချက်ချင်း Updated ဖြစ်ပါပြီ!")
           st.rerun()
 
@@ -4626,6 +4955,7 @@ elif nav_page == "Fleet & Rate Master" and is_admin:
                   "Driver Comm.": er_comm,
               }
               save_routes_df(up_rdf)
+              st.session_state.pop("master_route_editor", None)
               st.toast("လမ်းကြောင်းနှုန်းထား Updated ဖြစ်ပါပြီ!")
               st.rerun()
             if del_r:
@@ -4633,6 +4963,7 @@ elif nav_page == "Fleet & Rate Master" and is_admin:
                   drop=True
               )
               save_routes_df(up_rdf)
+              st.session_state.pop("master_route_editor", None)
               st.toast("လမ်းကြောင်းကို ဖျက်လိုက်ပါပြီ!")
               st.rerun()
 
@@ -4709,6 +5040,7 @@ elif nav_page == "Fleet & Rate Master" and is_admin:
                 raise
               finally:
                 release_conn(conn)
+              st.cache_data.clear()
               st.toast("ကားပြင်စရိတ် Preset အသစ် ထည့်သွင်းပြီးပါပြီ!")
               st.rerun()
 
@@ -4785,6 +5117,7 @@ elif nav_page == "Fleet & Rate Master" and is_admin:
         )
         if not dfs_are_equal(edited_ep_master, exp_presets_df):
           save_expense_presets_df(edited_ep_master)
+          st.session_state.pop("master_exp_preset_editor", None)
           st.toast("ကားပြင်စရိတ် ပုံသေနှုန်းထား ချက်ချင်း Updated ဖြစ်ပါပြီ!")
           st.rerun()
 
@@ -4856,6 +5189,7 @@ elif nav_page == "Fleet & Rate Master" and is_admin:
                   "Default Amount": eep_amt,
               }
               save_expense_presets_df(up_epdf)
+              st.session_state.pop("master_exp_preset_editor", None)
               st.toast("ကားပြင်စရိတ် Preset Updated ဖြစ်ပါပြီ!")
               st.rerun()
             if del_ep:
@@ -4863,6 +5197,7 @@ elif nav_page == "Fleet & Rate Master" and is_admin:
                   exp_presets_df.index[sel_ep_idx]
               ).reset_index(drop=True)
               save_expense_presets_df(up_epdf)
+              st.session_state.pop("master_exp_preset_editor", None)
               st.toast("Preset ကို ဖျက်လိုက်ပါပြီ!")
               st.rerun()
 
@@ -5180,56 +5515,61 @@ elif nav_page == "Reports & Export":
                 </div>
             """
 
-    if show_maint:
-      preview_html += f"""
-                <h4 style="font-size:10.5px; margin:12px 0 6px 0; text-transform:uppercase; color:#1E293B;">Maintenance & Other Expenses</h4>
-                <table style="width:100%; border-collapse:collapse; font-size:9px; margin-bottom:16px;">
-                    <thead>
-                        <tr style="background:#334155; color:#FFFFFF;">
-                            <th style="width:36px; border:1px solid #334155; padding:4px;">No.</th>
-                            <th style="width:76px; border:1px solid #334155; padding:4px;">Date</th>
-                            <th style="border:1px solid #334155; padding:4px;">Description / Category</th>
-                            <th style="width:70px; border:1px solid #334155; padding:4px;">Voucher</th>
-                            <th style="width:90px; text-align:right; border:1px solid #334155; padding:4px;">Amount</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {maint_rows_html}
-                        <tr style="background:#E2E8F0; font-weight:700;">
-                            <td colspan="4" style="text-align:right; border:1px solid #64748B; padding:5px;">TOTAL MAINTENANCE & OTHER EXPENSES</td>
-                            <td style="text-align:right; border:1px solid #64748B; padding:5px;">{sum_maint:,.0f}</td>
-                        </tr>
-                    </tbody>
-                </table>
-            """
-
-    if show_summary:
-      preview_html += f"""
-                <h4 style="font-size:10.5px; margin:12px 0 6px 0; text-transform:uppercase; color:#1E293B;">Monthly Financial Summary</h4>
-                <table style="width:58%; border-collapse:collapse; font-size:9.5px; margin-bottom:14px;">
-                    <tr><td style="padding:3px 6px; border:1px solid #E2E8F0;">1. Total Gross Trip Income</td><td style="padding:3px 6px; text-align:right; border:1px solid #E2E8F0; font-weight:600;">{sum_gross:,.0f}</td></tr>
-                    <tr><td style="padding:3px 6px; border:1px solid #E2E8F0;">2. (-) Total Diesel Cost</td><td style="padding:3px 6px; text-align:right; border:1px solid #E2E8F0;">{sum_diesel:,.0f}</td></tr>
-                    <tr style="background:#F8FAFC; font-weight:600;"><td style="padding:3px 6px; border:1px solid #CBD5E1;">3. Net Operating Balance</td><td style="padding:3px 6px; text-align:right; border:1px solid #CBD5E1;">{sum_net:,.0f}</td></tr>
-                    <tr><td style="padding:3px 6px; border:1px solid #E2E8F0;">4. (-) Driver Trip Commission</td><td style="padding:3px 6px; text-align:right; border:1px solid #E2E8F0;">{sum_comm:,.0f}</td></tr>
-                    <tr><td style="padding:3px 6px; border:1px solid #E2E8F0;">5. (-) Driver Basic Salary</td><td style="padding:3px 6px; text-align:right; border:1px solid #E2E8F0;">{basic_sal_val:,.0f}</td></tr>
-                    <tr><td style="padding:3px 6px; border:1px solid #E2E8F0;">6. (-) Driver Deductions / Fines</td><td style="padding:3px 6px; text-align:right; border:1px solid #E2E8F0;">{ded_val:,.0f}</td></tr>
-                    <tr style="background:#F8FAFC; font-weight:600;"><td style="padding:3px 6px; border:1px solid #CBD5E1;">7. Total Driver Net Pay</td><td style="padding:3px 6px; text-align:right; border:1px solid #CBD5E1;">{total_driver_pay:,.0f}</td></tr>
-                    <tr><td style="padding:3px 6px; border:1px solid #E2E8F0;">8. (-) Maintenance & Other Expenses</td><td style="padding:3px 6px; text-align:right; border:1px solid #E2E8F0;">{sum_maint:,.0f}</td></tr>
-                    <tr style="background:#DCFCE7; font-weight:700; font-size:10.5px;">
-                        <td style="padding:5px 6px; border:1.5px solid #059669; color:#065F46;">9. OWNER NET BALANCE</td>
-                        <td style="padding:5px 6px; text-align:right; border:1.5px solid #059669; color:#065F46;">{owner_net:,.0f}</td>
-                    </tr>
-                </table>
-            """
+    if show_maint or show_summary:
+      preview_html += (
+          '<div style="display:flex; gap:16px; align-items:flex-start;'
+          ' flex-wrap:wrap;">'
+      )
+      if show_maint:
+        preview_html += f"""
+                <div style="flex:1.15; min-width:260px;">
+                    <div style="background:#1E293B; color:#FFFFFF; font-weight:700; font-size:9.5px; padding:5px 8px;">MAINTENANCE & OTHER EXPENSES</div>
+                    <table style="width:100%; border-collapse:collapse; font-size:9px;">
+                        <thead>
+                            <tr style="background:#334155; color:#FFFFFF;">
+                                <th style="border:1px solid #334155; padding:4px; width:28px;">No.</th>
+                                <th style="border:1px solid #334155; padding:4px; width:64px;">Date</th>
+                                <th style="border:1px solid #334155; padding:4px;">Description</th>
+                                <th style="border:1px solid #334155; padding:4px; width:56px;">Voucher</th>
+                                <th style="border:1px solid #334155; padding:4px; width:68px;">Amount</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {maint_rows_html}
+                            <tr style="background:#E2E8F0; font-weight:700;">
+                                <td colspan="4" style="text-align:right; border:1px solid #64748B; padding:5px;">TOTAL MAINTENANCE</td>
+                                <td style="text-align:right; border:1px solid #64748B; padding:5px;">{sum_maint:,.0f}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                """
+      if show_summary:
+        preview_html += f"""
+                <div style="flex:0.85; min-width:220px;">
+                    <div style="background:#1E293B; color:#FFFFFF; font-weight:700; font-size:9.5px; padding:5px 8px;">MONTHLY FINANCIAL SUMMARY</div>
+                    <table style="width:100%; border-collapse:collapse; font-size:9.5px;">
+                        <tr><td style="border:1px solid #CBD5E1; padding:4px 6px;">1. Total Gross Trip Income</td><td style="border:1px solid #CBD5E1; padding:4px 6px; text-align:right;">{sum_gross:,.0f}</td></tr>
+                        <tr><td style="border:1px solid #CBD5E1; padding:4px 6px;">2. (-) Total Diesel Cost</td><td style="border:1px solid #CBD5E1; padding:4px 6px; text-align:right;">{sum_diesel:,.0f}</td></tr>
+                        <tr style="background:#F8FAFC; font-weight:700;"><td style="border:1px solid #CBD5E1; padding:4px 6px;">3. Net Operating Balance</td><td style="border:1px solid #CBD5E1; padding:4px 6px; text-align:right;">{sum_net:,.0f}</td></tr>
+                        <tr><td style="border:1px solid #CBD5E1; padding:4px 6px;">4. (-) Driver Trip Commission</td><td style="border:1px solid #CBD5E1; padding:4px 6px; text-align:right;">{sum_comm:,.0f}</td></tr>
+                        <tr><td style="border:1px solid #CBD5E1; padding:4px 6px;">5. (-) Driver Basic Salary</td><td style="border:1px solid #CBD5E1; padding:4px 6px; text-align:right;">{basic_sal_val:,.0f}</td></tr>
+                        <tr><td style="border:1px solid #CBD5E1; padding:4px 6px;">6. (-) Driver Deductions</td><td style="border:1px solid #CBD5E1; padding:4px 6px; text-align:right;">{ded_val:,.0f}</td></tr>
+                        <tr style="background:#F8FAFC; font-weight:700;"><td style="border:1px solid #CBD5E1; padding:4px 6px;">7. Total Driver Net Pay</td><td style="border:1px solid #CBD5E1; padding:4px 6px; text-align:right;">{total_driver_pay:,.0f}</td></tr>
+                        <tr><td style="border:1px solid #CBD5E1; padding:4px 6px;">8. (-) Maintenance & Expenses</td><td style="border:1px solid #CBD5E1; padding:4px 6px; text-align:right;">{sum_maint:,.0f}</td></tr>
+                        <tr style="background:#DCFCE7; color:#166534; font-weight:800;"><td style="border:1.5px solid #166534; padding:6px;">9. OWNER NET BALANCE</td><td style="border:1.5px solid #166534; padding:6px; text-align:right;">{owner_net:,.0f}</td></tr>
+                    </table>
+                </div>
+                """
+      preview_html += "</div>"
 
     if show_sig:
       preview_html += f"""
-                <div style="margin-top:30px; display:flex; justify-content:flex-end;">
-                    <div style="width:210px; text-align:center; border-top:1px solid #475569; padding-top:5px; font-size:9.5px; color:#0F172A;">
-                        <b>Received By</b><br/>({esc_html(sal_s['Driver Name'])})
-                    </div>
-                </div>
+            <div style="margin-top:24px; display:flex; justify-content:space-between; font-size:9.5px; color:#334155;">
+                <div>Issued Date: <b>{date.today().strftime('%d-%b-%Y')}</b></div>
+                <div>Received By ({esc_html(sal_s['Driver Name'])}): ___________________________</div>
+            </div>
             """
 
     preview_html += "</div></div>"
-    components.html(preview_html, height=620, scrolling=True)
+    components.html(preview_html, height=760, scrolling=True)
