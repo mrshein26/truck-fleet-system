@@ -55,6 +55,12 @@ st.set_page_config(
 
 st.markdown("""
 <style>
+    /* Force exact colors on screen & in browser Print-to-PDF */
+    * {
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+    }
+
     /* Force Light Mode for Main Area regardless of OS/Browser Dark Mode */
     .stApp,
     [data-testid="stAppViewContainer"],
@@ -97,20 +103,23 @@ st.markdown("""
     }
 
     /* Main Area Readable Labels & Text */
-    .main label, .main p, .main span,
+    [data-testid="stAppViewContainer"] label,
+    [data-testid="stAppViewContainer"] p,
+    [data-testid="stAppViewContainer"] span,
     [data-testid="stWidgetLabel"] p {
         color: #0F172A !important;
     }
 
     /* Main Area Inputs, Textareas & Dropdowns */
-    .main input, .main textarea,
-    .main div[data-baseweb="select"] > div {
+    [data-testid="stAppViewContainer"] input,
+    [data-testid="stAppViewContainer"] textarea,
+    [data-testid="stAppViewContainer"] div[data-baseweb="select"] > div {
         background-color: #FFFFFF !important;
         color: #0F172A !important;
         border: 1px solid #CBD5E1 !important;
         border-radius: 8px !important;
     }
-    .main div[data-baseweb="select"] span {
+    [data-testid="stAppViewContainer"] div[data-baseweb="select"] span {
         color: #0F172A !important;
     }
 
@@ -130,53 +139,59 @@ st.markdown("""
         border-radius: 9px !important;
     }
 
-    /* Default Form Submit Buttons in Main Area -> Royal Blue (#2563EB) */
-    .main div[data-testid="stFormSubmitButton"] > button {
-        background-color: #2563EB !important;
-        color: #FFFFFF !important;
-        border: none !important;
-        border-radius: 8px !important;
-        font-weight: 600 !important;
-        transition: all 0.15s ease;
-    }
-    .main div[data-testid="stFormSubmitButton"] > button:hover {
-        background-color: #1D4ED8 !important;
-    }
-    .main div[data-testid="stFormSubmitButton"] > button p {
-        color: #FFFFFF !important;
-        font-weight: 600 !important;
-    }
-
-    /* Download Excel Buttons -> Emerald Green (#059669) */
-    .main div[data-testid="stDownloadButton"] > button {
+    /* === FORCE BUTTON COLORS ON SCREEN & IN PDF PRINT === */
+    /* 1. Download Excel Buttons -> Emerald Green (#059669) */
+    [data-testid="stAppViewContainer"] [data-testid="stDownloadButton"] > button {
         background-color: #059669 !important;
         color: #FFFFFF !important;
-        border: none !important;
+        border: 1px solid #047857 !important;
         border-radius: 8px !important;
         font-weight: 600 !important;
         transition: all 0.15s ease;
     }
-    .main div[data-testid="stDownloadButton"] > button:hover {
+    [data-testid="stAppViewContainer"] [data-testid="stDownloadButton"] > button:hover {
         background-color: #047857 !important;
     }
-    .main div[data-testid="stDownloadButton"] > button p {
+    [data-testid="stAppViewContainer"] [data-testid="stDownloadButton"] > button p,
+    [data-testid="stAppViewContainer"] [data-testid="stDownloadButton"] > button span,
+    [data-testid="stAppViewContainer"] [data-testid="stDownloadButton"] > button div {
         color: #FFFFFF !important;
         font-weight: 600 !important;
     }
 
-    /* Generate PDF & Standard Action Buttons -> Royal Blue (#2563EB) */
-    .main div[data-testid="stButton"] > button {
+    /* 2. Generate PDF & Standard Action Buttons -> Royal Blue (#2563EB) */
+    [data-testid="stAppViewContainer"] [data-testid="stButton"] > button {
         background-color: #2563EB !important;
         color: #FFFFFF !important;
-        border: none !important;
+        border: 1px solid #1D4ED8 !important;
         border-radius: 8px !important;
         font-weight: 600 !important;
         transition: all 0.15s ease;
     }
-    .main div[data-testid="stButton"] > button:hover {
+    [data-testid="stAppViewContainer"] [data-testid="stButton"] > button:hover {
         background-color: #1D4ED8 !important;
     }
-    .main div[data-testid="stButton"] > button p {
+    [data-testid="stAppViewContainer"] [data-testid="stButton"] > button p,
+    [data-testid="stAppViewContainer"] [data-testid="stButton"] > button span,
+    [data-testid="stAppViewContainer"] [data-testid="stButton"] > button div {
+        color: #FFFFFF !important;
+        font-weight: 600 !important;
+    }
+
+    /* 3. Form Submit Buttons (Add Trip, etc.) -> Royal Blue (#2563EB) */
+    [data-testid="stAppViewContainer"] [data-testid="stFormSubmitButton"] > button {
+        background-color: #2563EB !important;
+        color: #FFFFFF !important;
+        border: 1px solid #1D4ED8 !important;
+        border-radius: 8px !important;
+        font-weight: 600 !important;
+        transition: all 0.15s ease;
+    }
+    [data-testid="stAppViewContainer"] [data-testid="stFormSubmitButton"] > button:hover {
+        background-color: #1D4ED8 !important;
+    }
+    [data-testid="stAppViewContainer"] [data-testid="stFormSubmitButton"] > button p,
+    [data-testid="stAppViewContainer"] [data-testid="stFormSubmitButton"] > button span {
         color: #FFFFFF !important;
         font-weight: 600 !important;
     }
@@ -187,7 +202,7 @@ st.markdown("""
     div.element-container:has(.btn-amber-marker) + div.element-container div[data-testid="stFormSubmitButton"] > button {
         background-color: #D97706 !important;
         color: #FFFFFF !important;
-        border: none !important;
+        border: 1px solid #B45309 !important;
     }
     div.element-container:has(.btn-amber-marker) + div.element-container div[data-testid="stFormSubmitButton"] > button:hover {
         background-color: #B45309 !important;
@@ -200,7 +215,7 @@ st.markdown("""
     div.element-container:has(.btn-emerald-marker) + div.element-container div[data-testid="stFormSubmitButton"] > button {
         background-color: #059669 !important;
         color: #FFFFFF !important;
-        border: none !important;
+        border: 1px solid #047857 !important;
     }
     div.element-container:has(.btn-emerald-marker) + div.element-container div[data-testid="stFormSubmitButton"] > button:hover {
         background-color: #047857 !important;
@@ -228,7 +243,7 @@ st.markdown("""
     div.element-container:has(.btn-royal-marker) + div.element-container div[data-testid="stFormSubmitButton"] > button {
         background-color: #2563EB !important;
         color: #FFFFFF !important;
-        border: none !important;
+        border: 1px solid #1D4ED8 !important;
     }
     div.element-container:has(.btn-royal-marker) + div.element-container div[data-testid="stFormSubmitButton"] > button:hover {
         background-color: #1D4ED8 !important;
@@ -535,44 +550,6 @@ st.markdown("""
         gap: 8px;
     }
 
-    /* Reports & Export Cards (Uniform Height & Badges) */
-    .report-num-badge {
-        display: inline-block;
-        background-color: #EFF6FF;
-        color: #2563EB;
-        border: 1px solid #BFDBFE;
-        font-size: 0.78rem;
-        font-weight: 800;
-        padding: 2px 8px;
-        border-radius: 6px;
-        margin-right: 8px;
-        letter-spacing: 0.03em;
-    }
-    .report-card-title {
-        font-size: 1.05rem;
-        font-weight: 700;
-        color: #0F172A;
-        display: flex;
-        align-items: center;
-        margin-bottom: 10px;
-    }
-    .report-card-desc {
-        font-size: 0.86rem;
-        color: #475569;
-        line-height: 1.5;
-        min-height: 76px;
-        margin-bottom: 8px;
-    }
-    .report-card-spacer {
-        min-height: 46px;
-        display: flex;
-        align-items: center;
-    }
-    .report-divider {
-        border: none;
-        border-top: 1px solid #F1F5F9;
-        margin: 12px 0;
-    }
     div[data-testid="stVerticalBlockBorderWrapper"] {
         background-color: #FFFFFF !important;
         border: 1px solid #E2E8F0 !important;
@@ -1177,7 +1154,6 @@ def load_expenses_df(m_yr=None, veh=None):
             df["Description"] = df["Description"].apply(lambda x: safe_str(x, ""))
             df["Voucher No."] = df["Voucher No."].apply(lambda x: safe_str(x, ""))
             df["Amount"] = pd.to_numeric(df["Amount"], errors="coerce").fillna(0.0)
-            # Filter out completely blank ghost rows loaded from DB
             df = df[~((df["Description"] == "") & (df["Voucher No."] == "") & (df["Amount"] == 0.0))].reset_index(drop=True)
         return df
     finally:
@@ -1195,7 +1171,6 @@ def save_expenses_for_vehicle_month(m_yr, veh, edited_df):
             vouch = safe_str(r.get("Voucher No."))
             cat = safe_str(r.get("Category"), "Repair/Service")
             amt = float(pd.to_numeric(r.get("Amount", 0), errors="coerce") or 0)
-            # Skip blank / nan / None rows completely
             if not desc and not vouch and amt == 0:
                 continue
             dt_val = r.get("Date")
@@ -2350,7 +2325,6 @@ elif nav_page == "Daily Operations":
     </div>
     """, unsafe_allow_html=True)
 
-    # Pre-load data to render top Summary KPI Strip immediately
     db_trips_raw = load_trips_df(month_year, selected_vehicle).drop(columns=["Month/Year", "Vehicle No.", "Driver Name"], errors="ignore")
     db_exp_raw = load_expenses_df(month_year, selected_vehicle).drop(columns=["Month/Year", "Vehicle No."], errors="ignore")
 
@@ -2365,7 +2339,6 @@ elif nav_page == "Daily Operations":
         with m_c4:
             d_ded_in = st.number_input("Deductions / Fines", min_value=0, value=int(sal_setting["Deductions"]), step=10000, key=f"dd_{selected_vehicle}_{month_year}")
 
-    # Compute KPI strip figures
     kpi_trips_cnt = int((db_trips_raw["Status"] == "Trip").sum()) if not db_trips_raw.empty else 0
     kpi_gross = float(db_trips_raw[["Base Rate", "Fuel Extra", "Empty", "Empty Night", "Night Over", "Day Over"]].fillna(0).sum().sum()) if not db_trips_raw.empty else 0.0
     kpi_dsl = float(db_trips_raw["Diesel"].fillna(0).sum()) if not db_trips_raw.empty else 0.0
@@ -2438,7 +2411,6 @@ elif nav_page == "Daily Operations":
             q_comm = qb1.number_input("Driver Comm.", min_value=0, step=5000, value=preset_comm)
             q_rem = qb2.text_input("Remark", placeholder="ဥပမာ - ညအိပ်စောင့်၊ ဂိတ်ကြေး...")
 
-            # Royal Blue (#2563EB)
             st.markdown('<div class="btn-royal-marker"></div>', unsafe_allow_html=True)
             if st.form_submit_button("+ Add Trip & Save to Cloud", use_container_width=True):
                 insert_single_trip(month_year, selected_vehicle, driver_input, {
@@ -2529,11 +2501,9 @@ elif nav_page == "Daily Operations":
 
                     btn_c1, btn_c2 = st.columns([3, 1])
                     with btn_c1:
-                        # Amber Orange (#D97706)
                         st.markdown('<div class="btn-amber-marker"></div>', unsafe_allow_html=True)
                         update_btn = st.form_submit_button("✓ Update Selected Line", use_container_width=True)
                     with btn_c2:
-                        # Soft Red Danger Button (#FEF2F2 bg + #DC2626 text/border)
                         st.markdown('<div class="btn-danger-marker"></div>', unsafe_allow_html=True)
                         delete_btn = st.form_submit_button("Delete Line", use_container_width=True)
 
@@ -2580,7 +2550,6 @@ elif nav_page == "Daily Operations":
             e_voucher = eb1.text_input("Voucher No.", placeholder="ဥပမာ - V-001")
             e_amount = eb2.number_input("Amount (MMK)", min_value=0, step=1000, value=preset_amt)
 
-            # Royal Blue (#2563EB)
             st.markdown('<div class="btn-royal-marker"></div>', unsafe_allow_html=True)
             if st.form_submit_button("Add Expense & Save to Cloud", use_container_width=True):
                 insert_single_expense(month_year, selected_vehicle, {
@@ -2649,11 +2618,9 @@ elif nav_page == "Daily Operations":
 
                         u_eb1, u_eb2 = st.columns([3, 1])
                         with u_eb1:
-                            # Amber Orange (#D97706)
                             st.markdown('<div class="btn-amber-marker"></div>', unsafe_allow_html=True)
                             up_ebtn = st.form_submit_button("Update Voucher", use_container_width=True)
                         with u_eb2:
-                            # Soft Red Danger Button
                             st.markdown('<div class="btn-danger-marker"></div>', unsafe_allow_html=True)
                             del_ebtn = st.form_submit_button("Delete", use_container_width=True)
 
@@ -3180,30 +3147,22 @@ elif nav_page == "Fleet & Rate Master" and is_admin:
 
 
 # =========================================================
-# PAGE 4: REPORTS & EXPORT (UNIFORM CARDS + PDF READY BADGE)
+# PAGE 4: REPORTS & EXPORT (PIXEL-PERFECT MATCH)
 # =========================================================
 elif nav_page == "Reports & Export":
     st.markdown(f"""
-    <div style="display:flex; align-items:center; justify-content:space-between; background:#FFFFFF; border:1px solid #E2E8F0; border-radius:12px; padding:16px 22px; margin-bottom:20px; box-shadow:0 2px 6px rgba(15,23,42,0.03);">
-        <div style="display:flex; align-items:center; gap:14px;">
-            <div style="background:#EFF6FF; border:1px solid #BFDBFE; width:44px; height:44px; border-radius:10px; display:flex; align-items:center; justify-content:center; color:#2563EB; flex-shrink:0;">
-                <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-                    <polyline points="14 2 14 8 20 8"/>
-                    <line x1="16" y1="13" x2="8" y2="13"/>
-                    <line x1="16" y1="17" x2="8" y2="17"/>
-                    <line x1="10" y1="9" x2="8" y2="9"/>
-                </svg>
+    <div style="display:flex; align-items:center; justify-content:space-between; background:#FFFFFF; border:1px solid #E2E8F0; border-radius:12px; padding:18px 24px; margin-bottom:20px; box-shadow:0 2px 6px rgba(15,23,42,0.03);">
+        <div>
+            <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                <span style="font-size:1.35rem; font-weight:800; color:#0F172A; line-height:1.2;">A4 Print-Ready Reports & Export</span>
+                <span style="background:#2563EB; color:#FFFFFF; padding:3px 11px; border-radius:999px; font-weight:700; font-size:0.78rem;">{month_year}</span>
+                <span style="background:#2563EB; color:#FFFFFF; padding:3px 11px; border-radius:999px; font-weight:700; font-size:0.78rem;">Active: {selected_vehicle}</span>
             </div>
-            <div>
-                <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-                    <span style="font-size:1.3rem; font-weight:800; color:#0F172A; line-height:1.2;">A4 Print-Ready Reports & Export</span>
-                    <span style="background:#EFF6FF; color:#1D4ED8; border:1px solid #BFDBFE; padding:2px 10px; border-radius:999px; font-weight:700; font-size:0.78rem;">{month_year}</span>
-                    <span style="background:#EFF6FF; color:#1D4ED8; border:1px solid #BFDBFE; padding:2px 10px; border-radius:999px; font-weight:700; font-size:0.78rem;">Active: {selected_vehicle}</span>
-                </div>
-                <div style="font-size:0.84rem; color:#64748B; margin-top:4px;">
-                    လက်ရှိရွေးချယ်ထားသော ယာဉ် <b style="color:#0F172A;">{selected_vehicle}</b> အတွက် ခရီးစဉ်စာရင်းချုပ် သီးသန့်၊ Pay Slip သီးသန့် (သို့မဟုတ်) ၂ မျိုးတွဲ ဖိုင်များကို စိတ်ကြိုက်ခွဲထုတ်နိုင်ပါသည်
-                </div>
+            <div style="font-size:0.86rem; color:#475569; margin-top:6px;">
+                လက်ရှိရွေးချယ်ထားသော ယာဉ် <b>{selected_vehicle}</b> အတွက် ခရီးစဉ်စာရင်းချုပ် သီးသန့်၊ Pay Slip သီးသန့် (သို့မဟုတ်) ၂ မျိုးတွဲ ဖိုင်များကို စိတ်ကြိုက်ခွဲထုတ်နိုင်ပါသည်။
+            </div>
+            <div style="font-size:0.78rem; color:#94A3B8; margin-top:2px;">
+                Extract customized trip reports, pay slips, or combined dual-page documents for active vehicle {selected_vehicle}
             </div>
         </div>
     </div>
@@ -3212,17 +3171,19 @@ elif nav_page == "Reports & Export":
     m_clean = month_year.replace("/", "-")
     c1, c2, c3 = st.columns(3, gap="medium")
 
+    # ---------------- CARD 01 ----------------
     with c1:
         with st.container(border=True):
             st.markdown(f"""
-            <div class="report-card-title">
-                <span class="report-num-badge">01</span> Trip & Expense Report
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+                <span style="font-size:1.05rem; font-weight:800; color:#0F172A;">Trip & Expense Report</span>
+                <span style="background:#F8FAFC; color:#475569; border:1px solid #CBD5E1; font-size:0.76rem; font-weight:700; padding:2px 8px; border-radius:6px;">01</span>
             </div>
-            <div class="report-card-desc">
+            <div style="font-size:0.85rem; color:#475569; line-height:1.55; min-height:84px; margin-bottom:10px;">
                 <b>{selected_vehicle}</b> ({veh_type}) ၏ နေ့စဉ်ခရီးစဉ်ဇယား၊ ကားပြင်စရိတ်နှင့် Owner Net Balance စာရင်းချုပ် <b>(A4 Landscape သီးသန့်)</b>။
             </div>
-            <div class="report-card-spacer"></div>
-            <hr class="report-divider"/>
+            <div style="min-height:46px;"></div>
+            <hr style="border:none; border-top:1px solid #F1F5F9; margin:10px 0 12px 0;"/>
             """, unsafe_allow_html=True)
 
             trip_only_xlsx = build_fleet_workbook_from_db(
@@ -3230,20 +3191,23 @@ elif nav_page == "Reports & Export":
             )
             trip_only_name = f"{selected_vehicle}_{m_clean}_Trip_Expense_Report"
 
-            st.download_button(
-                label="Download Excel (.xlsx)",
-                data=trip_only_xlsx,
-                file_name=f"{trip_only_name}.xlsx",
-                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                use_container_width=True
-            )
-            if st.button("Generate PDF", key="btn_pdf_trip_only", use_container_width=True):
-                with st.spinner("Generating Trip Report PDF..."):
-                    try:
-                        st.session_state["pdf_trip_only"] = convert_excel_bytes_to_pdf(trip_only_xlsx, trip_only_name)
-                        st.toast("Trip Report PDF ဖိုင် အသင့်ဖြစ်ပါပြီ!")
-                    except Exception as e:
-                        st.error(f"PDF Error: {e}")
+            b1_1, b1_2 = st.columns(2, gap="small")
+            with b1_1:
+                st.download_button(
+                    label="Download Excel (.xlsx)",
+                    data=trip_only_xlsx,
+                    file_name=f"{trip_only_name}.xlsx",
+                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    use_container_width=True
+                )
+            with b1_2:
+                if st.button("Generate PDF", key="btn_pdf_trip_only", use_container_width=True):
+                    with st.spinner("Generating..."):
+                        try:
+                            st.session_state["pdf_trip_only"] = convert_excel_bytes_to_pdf(trip_only_xlsx, trip_only_name)
+                            st.toast("Trip Report PDF ဖိုင် အသင့်ဖြစ်ပါပြီ!")
+                        except Exception as e:
+                            st.error(f"PDF Error: {e}")
 
             if "pdf_trip_only" in st.session_state:
                 st.markdown('<div class="ready-pdf-badge">✓ Ready: Download PDF</div>', unsafe_allow_html=True)
@@ -3256,28 +3220,30 @@ elif nav_page == "Reports & Export":
                     use_container_width=True
                 )
 
+    # ---------------- CARD 02 ----------------
     with c2:
         with st.container(border=True):
             st.markdown("""
-            <div class="report-card-title">
-                <span class="report-num-badge">02</span> Driver Pay Slips
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+                <span style="font-size:1.05rem; font-weight:800; color:#0F172A;">Driver Pay Slips</span>
+                <span style="background:#F8FAFC; color:#475569; border:1px solid #CBD5E1; font-size:0.76rem; font-weight:700; padding:2px 8px; border-radius:6px;">02</span>
             </div>
-            <div class="report-card-desc">
+            <div style="font-size:0.85rem; color:#475569; line-height:1.55; min-height:84px; margin-bottom:10px;">
                 ကားအမြတ်စာရင်း မပါဝင်ဘဲ ယာဉ်မောင်းလစာနှင့် လမ်းကြောင်းအလိုက် ကော်မရှင်အသေးစိတ် <b>Pay Slip သီးသန့်</b> (A4 Portrait)။
             </div>
             """, unsafe_allow_html=True)
 
-            st.markdown('<div class="report-card-spacer" style="background:#F8FAFC; border:1px solid #E2E8F0; border-radius:8px; padding:4px 10px;">', unsafe_allow_html=True)
+            st.markdown('<div style="min-height:46px; display:flex; align-items:center; background:#F8FAFC; border:1px solid #E2E8F0; border-radius:8px; padding:4px 10px;">', unsafe_allow_html=True)
             ps_scope = st.radio(
                 "Pay Slip Scope",
-                options=[f"Single ({selected_vehicle})", "All Drivers (2/pg)"],
+                options=["Single Driver", "All Drivers (2/pg)"],
                 horizontal=True,
                 label_visibility="collapsed",
                 key="ps_scope_radio"
             )
-            st.markdown('</div><hr class="report-divider"/>', unsafe_allow_html=True)
+            st.markdown('</div><hr style="border:none; border-top:1px solid #F1F5F9; margin:10px 0 12px 0;"/>', unsafe_allow_html=True)
 
-            is_single_ps = ps_scope.startswith("Single")
+            is_single_ps = (ps_scope == "Single Driver")
             ps_target = selected_vehicle if is_single_ps else None
             ps_name = f"{selected_vehicle}_{m_clean}_PaySlip" if is_single_ps else f"All_Drivers_{m_clean}_PaySlips"
 
@@ -3285,20 +3251,23 @@ elif nav_page == "Reports & Export":
                 month_year, target_veh=ps_target, include_trip_sheets=False, include_payslips=True
             )
 
-            st.download_button(
-                label="Download Excel (.xlsx)",
-                data=ps_only_xlsx,
-                file_name=f"{ps_name}.xlsx",
-                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                use_container_width=True
-            )
-            if st.button("Generate PDF", key="btn_pdf_ps_only", use_container_width=True):
-                with st.spinner("Generating Pay Slip PDF..."):
-                    try:
-                        st.session_state["pdf_ps_only"] = convert_excel_bytes_to_pdf(ps_only_xlsx, ps_name)
-                        st.toast("Pay Slip PDF ဖိုင် အသင့်ဖြစ်ပါပြီ!")
-                    except Exception as e:
-                        st.error(f"PDF Error: {e}")
+            b2_1, b2_2 = st.columns(2, gap="small")
+            with b2_1:
+                st.download_button(
+                    label="Download Excel (.xlsx)",
+                    data=ps_only_xlsx,
+                    file_name=f"{ps_name}.xlsx",
+                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    use_container_width=True
+                )
+            with b2_2:
+                if st.button("Generate PDF", key="btn_pdf_ps_only", use_container_width=True):
+                    with st.spinner("Generating..."):
+                        try:
+                            st.session_state["pdf_ps_only"] = convert_excel_bytes_to_pdf(ps_only_xlsx, ps_name)
+                            st.toast("Pay Slip PDF ဖိုင် အသင့်ဖြစ်ပါပြီ!")
+                        except Exception as e:
+                            st.error(f"PDF Error: {e}")
 
             if "pdf_ps_only" in st.session_state:
                 st.markdown('<div class="ready-pdf-badge">✓ Ready: Download PDF</div>', unsafe_allow_html=True)
@@ -3311,17 +3280,19 @@ elif nav_page == "Reports & Export":
                     use_container_width=True
                 )
 
+    # ---------------- CARD 03 ----------------
     with c3:
         with st.container(border=True):
             st.markdown(f"""
-            <div class="report-card-title">
-                <span class="report-num-badge">03</span> Combined Full Report
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+                <span style="font-size:1.05rem; font-weight:800; color:#0F172A;">Combined Full Report</span>
+                <span style="background:#F8FAFC; color:#475569; border:1px solid #CBD5E1; font-size:0.76rem; font-weight:700; padding:2px 8px; border-radius:6px;">03</span>
             </div>
-            <div class="report-card-desc">
+            <div style="font-size:0.85rem; color:#475569; line-height:1.55; min-height:84px; margin-bottom:10px;">
                 <b>{selected_vehicle}</b> အတွက် စာမျက်နှာ (၁) တွင် ခရီးစဉ်နှင့် ပြင်ဆင်စရိတ် စာရင်းချုပ် + စာမျက်နှာ (၂) တွင် ယာဉ်မောင်း Pay Slip <b>၂ မျိုးတွဲဖိုင်</b>။
             </div>
-            <div class="report-card-spacer"></div>
-            <hr class="report-divider"/>
+            <div style="min-height:46px;"></div>
+            <hr style="border:none; border-top:1px solid #F1F5F9; margin:10px 0 12px 0;"/>
             """, unsafe_allow_html=True)
 
             comb_xlsx = build_fleet_workbook_from_db(
@@ -3329,20 +3300,23 @@ elif nav_page == "Reports & Export":
             )
             comb_name = f"{selected_vehicle}_{m_clean}_Full_Report_And_PaySlip"
 
-            st.download_button(
-                label="Download Excel (.xlsx)",
-                data=comb_xlsx,
-                file_name=f"{comb_name}.xlsx",
-                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                use_container_width=True
-            )
-            if st.button("Generate PDF", key="btn_pdf_comb", use_container_width=True):
-                with st.spinner("Generating Combined PDF..."):
-                    try:
-                        st.session_state["pdf_comb"] = convert_excel_bytes_to_pdf(comb_xlsx, comb_name)
-                        st.toast("Combined PDF ဖိုင် အသင့်ဖြစ်ပါပြီ!")
-                    except Exception as e:
-                        st.error(f"PDF Error: {e}")
+            b3_1, b3_2 = st.columns(2, gap="small")
+            with b3_1:
+                st.download_button(
+                    label="Download Excel (.xlsx)",
+                    data=comb_xlsx,
+                    file_name=f"{comb_name}.xlsx",
+                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    use_container_width=True
+                )
+            with b3_2:
+                if st.button("Generate PDF", key="btn_pdf_comb", use_container_width=True):
+                    with st.spinner("Generating..."):
+                        try:
+                            st.session_state["pdf_comb"] = convert_excel_bytes_to_pdf(comb_xlsx, comb_name)
+                            st.toast("Combined PDF ဖိုင် အသင့်ဖြစ်ပါပြီ!")
+                        except Exception as e:
+                            st.error(f"PDF Error: {e}")
 
             if "pdf_comb" in st.session_state:
                 st.markdown('<div class="ready-pdf-badge">✓ Ready: Download PDF</div>', unsafe_allow_html=True)
@@ -3355,17 +3329,18 @@ elif nav_page == "Reports & Export":
                     use_container_width=True
                 )
 
+    # ---------------- BOTTOM BANNER: ALL-FLEET MASTER REPORT ----------------
     if is_admin:
-        st.markdown("<div style='height:12px;'></div>", unsafe_allow_html=True)
+        st.markdown("<div style='height:14px;'></div>", unsafe_allow_html=True)
         with st.container(border=True):
-            mc_txt, mc_b1, mc_b2 = st.columns([2.2, 1, 1], vertical_alignment="center")
+            mc_txt, mc_b1, mc_b2 = st.columns([2.1, 1, 1], vertical_alignment="center")
             with mc_txt:
                 st.markdown(f"""
                 <div style="padding:4px 0;">
-                    <div style="font-size:1.05rem; font-weight:700; color:#0F172A; margin-bottom:4px;">
+                    <div style="font-size:1.05rem; font-weight:800; color:#0F172A; margin-bottom:4px;">
                         All-Fleet Consolidated Master Report ({month_year})
                     </div>
-                    <div style="font-size:0.84rem; color:#64748B;">
+                    <div style="font-size:0.84rem; color:#475569; line-height:1.45;">
                         ယာဉ်အားလုံး၏ စုစည်းချုပ်ဇယား (<b>Fleet_Summary + Bar Chart</b>)၊ ယာဉ်တစ်စီးချင်းစီ၏ ခရီးစဉ်စာရင်းများနှင့် ယာဉ်မောင်းအားလုံး၏ Pay Slips များ စုစည်းပါဝင်သော Master Workbook ဖိုင်။
                     </div>
                 </div>
@@ -3403,5 +3378,4 @@ elif nav_page == "Reports & Export":
                         key="dl_pdf_all_fleet",
                         use_container_width=True
                     )
-
         st.markdown("<div style='height:32px;'></div>", unsafe_allow_html=True)
