@@ -96,40 +96,108 @@ st.markdown("""
         border-radius: 9px !important;
     }
 
-    /* Primary & Form Submit Buttons in Main Area */
-    .main div[data-testid="stFormSubmitButton"] > button,
-    .main div[data-testid="stDownloadButton"] > button {
+    /* Default Form Submit Buttons in Main Area -> Royal Blue (#2563EB) */
+    .main div[data-testid="stFormSubmitButton"] > button {
         background-color: #2563EB !important;
         color: #FFFFFF !important;
         border: none !important;
         border-radius: 8px !important;
         font-weight: 600 !important;
+        transition: all 0.15s ease;
     }
-    .main div[data-testid="stFormSubmitButton"] > button:hover,
-    .main div[data-testid="stDownloadButton"] > button:hover {
+    .main div[data-testid="stFormSubmitButton"] > button:hover {
         background-color: #1D4ED8 !important;
     }
-    .main div[data-testid="stFormSubmitButton"] > button p,
+    .main div[data-testid="stFormSubmitButton"] > button p {
+        color: #FFFFFF !important;
+        font-weight: 600 !important;
+    }
+
+    /* Download Excel Buttons -> Emerald Green (#059669) */
+    .main div[data-testid="stDownloadButton"] > button {
+        background-color: #059669 !important;
+        color: #FFFFFF !important;
+        border: none !important;
+        border-radius: 8px !important;
+        font-weight: 600 !important;
+        transition: all 0.15s ease;
+    }
+    .main div[data-testid="stDownloadButton"] > button:hover {
+        background-color: #047857 !important;
+    }
     .main div[data-testid="stDownloadButton"] > button p {
         color: #FFFFFF !important;
         font-weight: 600 !important;
     }
 
-    /* Secondary Outlined Buttons in Main Area (Generate PDF, etc.) */
+    /* Generate PDF & Standard Action Buttons -> Royal Blue (#2563EB) */
     .main div[data-testid="stButton"] > button {
-        background-color: #FFFFFF !important;
-        color: #0F172A !important;
-        border: 1px solid #CBD5E1 !important;
+        background-color: #2563EB !important;
+        color: #FFFFFF !important;
+        border: none !important;
         border-radius: 8px !important;
         font-weight: 600 !important;
+        transition: all 0.15s ease;
     }
     .main div[data-testid="stButton"] > button:hover {
-        background-color: #F8FAFC !important;
-        border-color: #94A3B8 !important;
+        background-color: #1D4ED8 !important;
     }
     .main div[data-testid="stButton"] > button p {
-        color: #0F172A !important;
+        color: #FFFFFF !important;
         font-weight: 600 !important;
+    }
+
+    /* Semantic Button Overrides via Marker Divs */
+    /* 1. Amber Orange (#D97706) for Update Buttons */
+    div.btn-amber-marker ~ div[data-testid="stFormSubmitButton"] > button,
+    div.element-container:has(.btn-amber-marker) + div.element-container div[data-testid="stFormSubmitButton"] > button {
+        background-color: #D97706 !important;
+        color: #FFFFFF !important;
+        border: none !important;
+    }
+    div.element-container:has(.btn-amber-marker) + div.element-container div[data-testid="stFormSubmitButton"] > button:hover {
+        background-color: #B45309 !important;
+    }
+    div.element-container:has(.btn-amber-marker) + div.element-container div[data-testid="stFormSubmitButton"] > button p {
+        color: #FFFFFF !important;
+    }
+
+    /* 2. Emerald Green (#059669) for Update & Sync Buttons */
+    div.element-container:has(.btn-emerald-marker) + div.element-container div[data-testid="stFormSubmitButton"] > button {
+        background-color: #059669 !important;
+        color: #FFFFFF !important;
+        border: none !important;
+    }
+    div.element-container:has(.btn-emerald-marker) + div.element-container div[data-testid="stFormSubmitButton"] > button:hover {
+        background-color: #047857 !important;
+    }
+    div.element-container:has(.btn-emerald-marker) + div.element-container div[data-testid="stFormSubmitButton"] > button p {
+        color: #FFFFFF !important;
+    }
+
+    /* 3. Soft Red Danger Button (#FEF2F2 bg + #DC2626 text/border) for Delete Buttons */
+    div.element-container:has(.btn-danger-marker) + div.element-container div[data-testid="stFormSubmitButton"] > button {
+        background-color: #FEF2F2 !important;
+        color: #DC2626 !important;
+        border: 1px solid #DC2626 !important;
+    }
+    div.element-container:has(.btn-danger-marker) + div.element-container div[data-testid="stFormSubmitButton"] > button:hover {
+        background-color: #FEE2E2 !important;
+        border-color: #B91C1C !important;
+    }
+    div.element-container:has(.btn-danger-marker) + div.element-container div[data-testid="stFormSubmitButton"] > button p {
+        color: #DC2626 !important;
+        font-weight: 600 !important;
+    }
+
+    /* 4. Royal Blue (#2563EB) explicit marker */
+    div.element-container:has(.btn-royal-marker) + div.element-container div[data-testid="stFormSubmitButton"] > button {
+        background-color: #2563EB !important;
+        color: #FFFFFF !important;
+        border: none !important;
+    }
+    div.element-container:has(.btn-royal-marker) + div.element-container div[data-testid="stFormSubmitButton"] > button:hover {
+        background-color: #1D4ED8 !important;
     }
 
     /* Modern Clean Tabs Styling */
@@ -202,7 +270,7 @@ st.markdown("""
         display: none !important;
     }
 
-    /* Dark Slate Dropdowns in Sidebar (No harsh white boxes) */
+    /* Dark Slate Dropdowns in Sidebar */
     section[data-testid="stSidebar"] input {
         color: #F8FAFC !important;
         background-color: #1E293B !important;
@@ -234,6 +302,15 @@ st.markdown("""
         text-transform: uppercase;
         color: #64748B;
         margin-bottom: 8px;
+    }
+    .sidebar-info-box {
+        background-color: #1E293B;
+        border: 1px solid #334155;
+        border-radius: 8px;
+        padding: 8px 12px;
+        margin-top: 8px;
+        font-size: 0.82rem;
+        color: #CBD5E1;
     }
     .sidebar-user-row {
         display: flex;
@@ -458,7 +535,6 @@ def check_authentication():
     }
     users_dict = dict(st.secrets.get("users", default_users))
 
-    # Strict 380px single centered card layout
     st.markdown("""
     <style>
         header[data-testid="stHeader"] {
@@ -482,7 +558,7 @@ def check_authentication():
             margin-top: 15vh !important;
         }
         div[data-testid="stFormSubmitButton"] > button {
-            background-color: #1D63B8 !important;
+            background-color: #2563EB !important;
             color: #FFFFFF !important;
             border: none !important;
             border-radius: 8px !important;
@@ -491,7 +567,7 @@ def check_authentication():
             margin-top: 6px !important;
         }
         div[data-testid="stFormSubmitButton"] > button:hover {
-            background-color: #1E40AF !important;
+            background-color: #1D4ED8 !important;
         }
         div[data-testid="stFormSubmitButton"] > button p {
             color: #FFFFFF !important;
@@ -724,7 +800,6 @@ def load_vehicles_df():
 
 
 def sync_vehicle_master_to_salary_settings(df, target_month_year=None):
-    """Only updates salary_settings for the active month so historical months remain intact."""
     conn = get_conn()
     try:
         cur = conn.cursor()
@@ -1920,6 +1995,13 @@ with st.sidebar:
     else:
         default_owner, default_driver, default_sal, veh_type = "Ko Shein Mon", "", 200000, ""
 
+    st.markdown(f"""
+    <div class="sidebar-info-box">
+        <div style="font-size:0.70rem; color:#64748B; text-transform:uppercase; font-weight:700; letter-spacing:0.05em;">Default Driver</div>
+        <div style="color:#F8FAFC; font-weight:600; margin-top:2px;">{default_driver or '-'}</div>
+    </div>
+    """, unsafe_allow_html=True)
+
     st.divider()
     st.caption("● Live Connection • Supabase PostgreSQL")
     if is_admin:
@@ -1985,7 +2067,6 @@ def get_fleet_summary_df(m_yr):
 # PAGE 1: EXECUTIVE DASHBOARD (ADMIN ONLY — SVG SaaS UI)
 # =========================================================
 if nav_page == "Executive Dashboard" and is_admin:
-    # Top Header Card with Blue Gradient Bar-Chart SVG Icon & Billing Period Badge
     st.markdown(f"""
     <div style="display:flex; align-items:center; justify-content:space-between; background:#FFFFFF; border:1px solid #E2E8F0; border-radius:12px; padding:16px 22px; margin-bottom:18px; box-shadow:0 2px 6px rgba(15,23,42,0.03);">
         <div style="display:flex; align-items:center; gap:14px;">
@@ -2020,7 +2101,6 @@ if nav_page == "Executive Dashboard" and is_admin:
     tot_net = float(df_sum["Owner Net Balance"].sum()) if not df_sum.empty else 0.0
     overall_margin = (tot_net / tot_gross * 100) if tot_gross > 0 else 0.0
 
-    # 4 Crisp KPI Cards with Rounded-Square SVG Line Icon Badges
     k1, k2, k3, k4 = st.columns(4)
     with k1:
         st.markdown(f"""
@@ -2093,7 +2173,6 @@ if nav_page == "Executive Dashboard" and is_admin:
         </div>
         """, unsafe_allow_html=True)
 
-    # Two Side-by-Side White Chart Cards
     ch1, ch2 = st.columns([1.45, 1])
     with ch1:
         with st.container(border=True):
@@ -2130,7 +2209,6 @@ if nav_page == "Executive Dashboard" and is_admin:
             else:
                 st.info("ကုန်ကျစရိတ် အချက်အလက် မရှိသေးပါ။")
 
-    # Full-Width Fleet Summary Matrix Card with Comma-Formatted Numbers
     st.markdown("<div style='height:8px;'></div>", unsafe_allow_html=True)
     with st.container(border=True):
         st.markdown('<div class="section-header">ယာဉ်အားလုံး လစဉ်စာရင်းချုပ်ဇယား (Fleet Summary Matrix)</div>', unsafe_allow_html=True)
@@ -2151,7 +2229,7 @@ if nav_page == "Executive Dashboard" and is_admin:
 
 
 # =========================================================
-# PAGE 2: DAILY OPERATIONS (CLEAN SVG SaaS UI)
+# PAGE 2: DAILY OPERATIONS (ROYAL BLUE / AMBER / SOFT RED)
 # =========================================================
 elif nav_page == "Daily Operations":
     sal_setting = load_salary_setting(month_year, selected_vehicle, default_driver, default_owner, default_sal)
@@ -2224,7 +2302,9 @@ elif nav_page == "Daily Operations":
             q_comm = qb1.number_input("Driver Comm.", min_value=0, step=5000, value=preset_comm)
             q_rem = qb2.text_input("Remark", placeholder="ဥပမာ - ညအိပ်စောင့်၊ ဂိတ်ကြေး...")
 
-            if st.form_submit_button("Add Trip & Save to Cloud", use_container_width=True):
+            # Royal Blue (#2563EB)
+            st.markdown('<div class="btn-royal-marker"></div>', unsafe_allow_html=True)
+            if st.form_submit_button("+ Add Trip & Save to Cloud", use_container_width=True):
                 insert_single_trip(month_year, selected_vehicle, driver_input, {
                     "Date": q_date, "Status": q_status, "Route (Warehouse)": q_route,
                     "Base Rate": q_base, "Fuel Extra": q_fuel, "Empty": q_emp,
@@ -2312,8 +2392,14 @@ elif nav_page == "Daily Operations":
                     ed_rem = eb2.text_input("Remark", value=str(sel_row.get("Remark", "") or ""))
 
                     btn_c1, btn_c2 = st.columns([3, 1])
-                    update_btn = btn_c1.form_submit_button("Update Selected Line", use_container_width=True)
-                    delete_btn = btn_c2.form_submit_button("Delete Line", use_container_width=True)
+                    with btn_c1:
+                        # Amber Orange (#D97706)
+                        st.markdown('<div class="btn-amber-marker"></div>', unsafe_allow_html=True)
+                        update_btn = st.form_submit_button("✓ Update Selected Line", use_container_width=True)
+                    with btn_c2:
+                        # Soft Red Danger Button (#FEF2F2 bg + #DC2626 text/border)
+                        st.markdown('<div class="btn-danger-marker"></div>', unsafe_allow_html=True)
+                        delete_btn = st.form_submit_button("Delete Line", use_container_width=True)
 
                     if update_btn:
                         updated_df = edited_t.copy()
@@ -2358,6 +2444,8 @@ elif nav_page == "Daily Operations":
             e_voucher = eb1.text_input("Voucher No.", placeholder="ဥပမာ - V-001")
             e_amount = eb2.number_input("Amount (MMK)", min_value=0, step=1000, value=preset_amt)
 
+            # Royal Blue (#2563EB)
+            st.markdown('<div class="btn-royal-marker"></div>', unsafe_allow_html=True)
             if st.form_submit_button("Add Expense & Save to Cloud", use_container_width=True):
                 insert_single_expense(month_year, selected_vehicle, {
                     "Date": e_date, "Category": e_cat, "Description": e_desc,
@@ -2424,8 +2512,14 @@ elif nav_page == "Daily Operations":
                         xe_amt = xb2.number_input("Amount (MMK)", min_value=0, step=1000, value=safe_int(sel_erow.get("Amount", 0), 0))
 
                         u_eb1, u_eb2 = st.columns([3, 1])
-                        up_ebtn = u_eb1.form_submit_button("Update Voucher", use_container_width=True)
-                        del_ebtn = u_eb2.form_submit_button("Delete", use_container_width=True)
+                        with u_eb1:
+                            # Amber Orange (#D97706)
+                            st.markdown('<div class="btn-amber-marker"></div>', unsafe_allow_html=True)
+                            up_ebtn = st.form_submit_button("Update Voucher", use_container_width=True)
+                        with u_eb2:
+                            # Soft Red Danger Button
+                            st.markdown('<div class="btn-danger-marker"></div>', unsafe_allow_html=True)
+                            del_ebtn = st.form_submit_button("Delete", use_container_width=True)
 
                         if up_ebtn:
                             up_edf = edited_e.copy()
@@ -2506,7 +2600,7 @@ elif nav_page == "Daily Operations":
 
 
 # =========================================================
-# PAGE 3: FLEET & RATE MASTER (ADMIN ONLY — MODERN TABS UI)
+# PAGE 3: FLEET & RATE MASTER (ROYAL BLUE / EMERALD / AMBER / SOFT RED)
 # =========================================================
 elif nav_page == "Fleet & Rate Master" and is_admin:
     st.markdown(f"""
@@ -2608,7 +2702,9 @@ elif nav_page == "Fleet & Rate Master" and is_admin:
                     nv_own = vc3.text_input("Owner Name", value="Ko Shein Mon")
                     nv_drv = vc4.text_input("Default Driver")
                     nv_sal = vc5.number_input("Basic Salary (MMK)", min_value=0, step=10000, value=200000)
-                    if st.form_submit_button("Save New Vehicle", use_container_width=True):
+                    # Royal Blue (#2563EB)
+                    st.markdown('<div class="btn-royal-marker"></div>', unsafe_allow_html=True)
+                    if st.form_submit_button("+ Save New Vehicle", use_container_width=True):
                         if nv_no.strip():
                             conn = get_conn()
                             try:
@@ -2695,8 +2791,14 @@ elif nav_page == "Fleet & Rate Master" and is_admin:
                         ev_drv = ev4.text_input("Default Driver", value=str(v_sel_row["Default Driver"] or ""))
                         ev_sal = ev5.number_input("Basic Salary (MMK)", min_value=0, step=10000, value=safe_int(v_sel_row["Basic Salary"], 200000))
                         vb1, vb2 = st.columns([3, 1])
-                        up_v = vb1.form_submit_button("Update & Sync Salary Immediately", use_container_width=True)
-                        del_v = vb2.form_submit_button("Delete", use_container_width=True)
+                        with vb1:
+                            # Emerald Green (#059669)
+                            st.markdown('<div class="btn-emerald-marker"></div>', unsafe_allow_html=True)
+                            up_v = st.form_submit_button("Update & Sync Salary Immediately", use_container_width=True)
+                        with vb2:
+                            # Soft Red Danger Button
+                            st.markdown('<div class="btn-danger-marker"></div>', unsafe_allow_html=True)
+                            del_v = st.form_submit_button("Delete", use_container_width=True)
                         if up_v:
                             up_vdf = vehicles_df.copy()
                             up_vdf.iloc[sel_v_idx] = {"Vehicle No.": ev_no, "Vehicle Type": ev_type, "Owner Name": ev_own, "Default Driver": ev_drv, "Basic Salary": ev_sal}
@@ -2724,6 +2826,8 @@ elif nav_page == "Fleet & Rate Master" and is_admin:
                     nr_base = rc1.number_input("Base Rate", min_value=0, step=5000, value=180000)
                     nr_fuel = rc2.number_input("Fuel Extra", min_value=0, step=5000, value=30000)
                     nr_comm = rc3.number_input("Driver Comm.", min_value=0, step=1000, value=15000)
+                    # Royal Blue (#2563EB)
+                    st.markdown('<div class="btn-royal-marker"></div>', unsafe_allow_html=True)
                     if st.form_submit_button("Add Route to Rate Card", use_container_width=True):
                         if nr_name.strip():
                             conn = get_conn()
@@ -2804,8 +2908,14 @@ elif nav_page == "Fleet & Rate Master" and is_admin:
                         er_fuel = erc2.number_input("Fuel Extra", min_value=0, step=5000, value=safe_int(r_sel_row["Fuel Extra"], 0))
                         er_comm = erc3.number_input("Driver Comm.", min_value=0, step=1000, value=safe_int(r_sel_row["Driver Comm."], 0))
                         rb1, rb2 = st.columns([3, 1])
-                        up_r = rb1.form_submit_button("Update Route Rate Immediately", use_container_width=True)
-                        del_r = rb2.form_submit_button("Delete", use_container_width=True)
+                        with rb1:
+                            # Amber Orange (#D97706)
+                            st.markdown('<div class="btn-amber-marker"></div>', unsafe_allow_html=True)
+                            up_r = st.form_submit_button("Update Route Rate Immediately", use_container_width=True)
+                        with rb2:
+                            # Soft Red Danger Button
+                            st.markdown('<div class="btn-danger-marker"></div>', unsafe_allow_html=True)
+                            del_r = st.form_submit_button("Delete", use_container_width=True)
                         if up_r and er_name.strip():
                             up_rdf = routes_df.copy()
                             up_rdf.iloc[sel_r_idx] = {"Route Name": er_name.strip(), "Base Rate": er_base, "Fuel Extra": er_fuel, "Driver Comm.": er_comm}
@@ -2834,6 +2944,8 @@ elif nav_page == "Fleet & Rate Master" and is_admin:
                     ep3, ep4 = st.columns([2, 1])
                     nep_desc = ep3.text_input("Default Description (ဘောက်ချာတွင် ပေါ်မည့်စာသား)")
                     nep_amt = ep4.number_input("Default Amount (MMK)", min_value=0, step=5000, value=50000)
+                    # Royal Blue (#2563EB)
+                    st.markdown('<div class="btn-royal-marker"></div>', unsafe_allow_html=True)
                     if st.form_submit_button("Add Expense Preset", use_container_width=True):
                         if nep_name.strip():
                             conn = get_conn()
@@ -2919,8 +3031,14 @@ elif nav_page == "Fleet & Rate Master" and is_admin:
                         eep_desc = eep3.text_input("Default Description", value=str(ep_sel_row["Description"] or ""))
                         eep_amt = eep4.number_input("Default Amount (MMK)", min_value=0, step=1000, value=safe_int(ep_sel_row["Default Amount"], 0))
                         epb1, epb2 = st.columns([3, 1])
-                        up_ep = epb1.form_submit_button("Update Expense Preset Immediately", use_container_width=True)
-                        del_ep = epb2.form_submit_button("Delete", use_container_width=True)
+                        with epb1:
+                            # Amber Orange (#D97706)
+                            st.markdown('<div class="btn-amber-marker"></div>', unsafe_allow_html=True)
+                            up_ep = st.form_submit_button("Update Expense Preset Immediately", use_container_width=True)
+                        with epb2:
+                            # Soft Red Danger Button
+                            st.markdown('<div class="btn-danger-marker"></div>', unsafe_allow_html=True)
+                            del_ep = st.form_submit_button("Delete", use_container_width=True)
                         if up_ep and eep_name.strip():
                             up_epdf = exp_presets_df.copy()
                             up_epdf.iloc[sel_ep_idx] = {"Preset Name": eep_name.strip(), "Category": eep_cat, "Description": eep_desc.strip(), "Default Amount": eep_amt}
@@ -2935,7 +3053,7 @@ elif nav_page == "Fleet & Rate Master" and is_admin:
 
 
 # =========================================================
-# PAGE 4: REPORTS & EXPORT (Modern SaaS Uniform Layout)
+# PAGE 4: REPORTS & EXPORT (EMERALD GREEN / ROYAL BLUE)
 # =========================================================
 elif nav_page == "Reports & Export":
     st.markdown(f"""
@@ -2954,6 +3072,7 @@ elif nav_page == "Reports & Export":
                 <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
                     <span style="font-size:1.3rem; font-weight:800; color:#0F172A; line-height:1.2;">A4 Print-Ready Reports & Export</span>
                     <span style="background:#EFF6FF; color:#1D4ED8; border:1px solid #BFDBFE; padding:2px 10px; border-radius:999px; font-weight:700; font-size:0.78rem;">{month_year}</span>
+                    <span style="background:#EFF6FF; color:#1D4ED8; border:1px solid #BFDBFE; padding:2px 10px; border-radius:999px; font-weight:700; font-size:0.78rem;">Active: {selected_vehicle}</span>
                 </div>
                 <div style="font-size:0.84rem; color:#64748B; margin-top:4px;">
                     လက်ရှိရွေးချယ်ထားသော ယာဉ် <b style="color:#0F172A;">{selected_vehicle}</b> အတွက် ခရီးစဉ်စာရင်းချုပ် သီးသန့်၊ Pay Slip သီးသန့် (သို့မဟုတ်) ၂ မျိုးတွဲ ဖိုင်များကို စိတ်ကြိုက်ခွဲထုတ်နိုင်ပါသည်
