@@ -333,8 +333,8 @@ st.markdown(
     section[data-testid="stSidebar"] .stButton > button p,
     section[data-testid="stSidebar"] .stButton > button span,
     section[data-testid="stSidebar"] .stButton > button svg {{
-        color: #F8FAFC !important;
-        fill: #F8FAFC !important;
+        color: #0F172A !important;
+        fill: #0F172A !important;
         font-size: 0.88rem !important;
     }}
 
