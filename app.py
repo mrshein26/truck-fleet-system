@@ -2207,4 +2207,143 @@ if nav_page == "Executive Dashboard" and is_admin:
                     height=310, margin=dict(l=10, r=10, t=10, b=10),
                     paper_bgcolor="rgba(0,0,0,0)",
                     legend=dict(orientation="h", yanchor="bottom", y=-0.15, xanchor="center", x=0.5),
-                    annotations=[dict(text
+                    annotations=[dict(text=f"<b>{tot_cost/1e6:.2f}M</b><br><span style='font-size:11px;color:#64748B'>MMK</span>", x=0.5, y=0.5, font_size=18, showarrow=False)]
+                )
+                st.plotly_chart(fig_pie, use_container_width=True)
+            else:
+                st.info("ကုန်ကျစရိတ် အချက်အလက် မရှိသေးပါ။")
+
+    st.markdown("<div style='height:8px;'></div>", unsafe_allow_html=True)
+    with st.container(border=True):
+        st.markdown('<div class="section-header">ယာဉ်အားလုံး လစဉ်စာရင်းချုပ်ဇယား (Fleet Summary Matrix)</div>', unsafe_allow_html=True)
+        st.dataframe(
+            df_sum,
+            use_container_width=True,
+            hide_index=True,
+            column_config={
+                "Sr. No.": st.column_config.NumberColumn("Sr. No.", width="small"),
+                "Gross Income": st.column_config.NumberColumn("Gross Income (MMK)", format="localized"),
+                "Diesel Cost": st.column_config.NumberColumn("Diesel Cost (MMK)", format="localized"),
+                "Driver Net Pay": st.column_config.NumberColumn("Driver Net Pay (MMK)", format="localized"),
+                "Maint. & Vouchers": st.column_config.NumberColumn("Maint. & Vouchers (MMK)", format="localized"),
+                "Owner Net Balance": st.column_config.NumberColumn("Owner Net Balance (MMK)", format="localized"),
+                "Margin %": st.column_config.ProgressColumn(format="%.1f%%", min_value=0, max_value=100),
+            }
+        )
+
+
+# =========================================================
+# PAGE 2: DAILY OPERATIONS (CLEAN SVG SaaS UI)
+# =========================================================
+elif nav_page == "Daily Operations":
+    sal_setting = load_salary_setting(month_year, selected_vehicle, default_driver, default_owner, default_sal)
+
+    st.markdown(f"""
+    <div style="display:flex; align-items:center; justify-content:space-between; background:#FFFFFF; border:1px solid #E2E8F0; border-radius:12px; padding:14px 20px; margin-bottom:16px; box-shadow:0 2px 6px rgba(15,23,42,0.04);">
+        <div style="display:flex; align-items:center; gap:14px;">
+            <div style="background:linear-gradient(135deg, #2563EB, #1D4ED8); width:42px; height:42px; border-radius:10px; display:flex; align-items:center; justify-content:center; color:#FFFFFF; box-shadow:0 4px 10px rgba(37,99,235,0.25);">
+                <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/>
+                    <path d="M15 18H9"/>
+                    <path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/>
+                    <circle cx="17" cy="18" r="2"/>
+                    <circle cx="7" cy="18" r="2"/>
+                </svg>
+            </div>
+            <div>
+                <div style="font-size:1.3rem; font-weight:800; color:#0F172A; line-height:1.2;">Daily Operations</div>
+                <div style="font-size:0.8rem; color:#64748B; margin-top:2px;">Billing Period: <b style="color:#334155;">{month_year}</b></div>
+            </div>
+        </div>
+        <div style="display:flex; align-items:center; gap:10px;">
+            <span style="background:#EFF6FF; color:#1D4ED8; border:1px solid #BFDBFE; padding:6px 14px; border-radius:8px; font-weight:700; font-size:0.95rem; letter-spacing:0.03em;">
+                {selected_vehicle}
+            </span>
+        </div>
+    </div>
+    """, unsafe_allow_html=True)
+
+    with st.container(border=True):
+        m_c1, m_c2, m_c3, m_c4 = st.columns([1.2, 1.2, 1.2, 1])
+        with m_c1:
+            owner_input = st.text_input("Owner Name", value=sal_setting["Owner Name"], key=f"own_{selected_vehicle}_{month_year}", disabled=not is_admin)
+        with m_c2:
+            driver_input = st.text_input("Driver Name", value=sal_setting["Driver Name"], key=f"drv_{selected_vehicle}_{month_year}", disabled=not is_admin)
+        with m_c3:
+            b_sal_in = st.number_input("Driver Basic Salary (MMK)", min_value=0, value=int(sal_setting["Basic Salary"]), step=10000, key=f"bs_{selected_vehicle}_{month_year}", disabled=not is_admin)
+        with m_c4:
+            d_ded_in = st.number_input("Deductions / Fines", min_value=0, value=int(sal_setting["Deductions"]), step=10000, key=f"dd_{selected_vehicle}_{month_year}")
+
+    with st.expander("+ Quick Add Trip (ဂိုဒေါင်လမ်းကြောင်း ရွေးရုံဖြင့် နှုန်းထား အလိုအလျောက်ဖြည့်ရန်)", expanded=False):
+        route_options = ["Custom Route (ကိုယ်တိုင်ရိုက်ထည့်ရန်)"] + routes_df["Route Name"].tolist()
+        sel_route_preset = st.selectbox("Select Warehouse Route Preset", options=route_options)
+
+        preset_base, preset_fuel, preset_comm = 0, 0, 0
+        preset_route_text = ""
+        if sel_route_preset != "Custom Route (ကိုယ်တိုင်ရိုက်ထည့်ရန်)":
+            r_match = routes_df[routes_df["Route Name"] == sel_route_preset].iloc[0]
+            preset_base = int(r_match["Base Rate"])
+            preset_fuel = int(r_match["Fuel Extra"])
+            preset_comm = int(r_match["Driver Comm."])
+            preset_route_text = sel_route_preset
+
+        with st.form("quick_trip_form", clear_on_submit=True):
+            qc1, qc2, qc3, qc4 = st.columns([1, 1, 2, 1])
+            q_date = qc1.date_input("Date", value=date.today())
+            q_status = qc2.selectbox("Status", options=["Trip", "Maintenance", "Off/Leave"])
+            q_route = qc3.text_input("Route (Warehouse)", value=preset_route_text)
+            q_diesel = qc4.number_input("Diesel (MMK)", min_value=0, step=5000, value=0)
+
+            qf1, qf2, qf3, qf4, qf5, qf6 = st.columns(6)
+            q_base = qf1.number_input("Base Rate", min_value=0, step=5000, value=preset_base)
+            q_fuel = qf2.number_input("Fuel Extra", min_value=0, step=5000, value=preset_fuel)
+            q_emp = qf3.number_input("Empty", min_value=0, step=5000, value=0)
+            q_emp_n = qf4.number_input("Empty Night", min_value=0, step=5000, value=0)
+            q_night = qf5.number_input("Night Over", min_value=0, step=5000, value=0)
+            q_day = qf6.number_input("Day Over", min_value=0, step=5000, value=0)
+
+            qb1, qb2 = st.columns([1, 3])
+            q_comm = qb1.number_input("Driver Comm.", min_value=0, step=5000, value=preset_comm)
+            q_rem = qb2.text_input("Remark", placeholder="ဥပမာ - ညအိပ်စောင့်၊ ဂိတ်ကြေး...")
+
+            with st.container(key="save_quick_trip"):
+                if st.form_submit_button("Add Trip & Save to Cloud", use_container_width=True):
+                    insert_single_trip(month_year, selected_vehicle, driver_input, {
+                        "Date": q_date, "Status": q_status, "Route (Warehouse)": q_route,
+                        "Base Rate": q_base, "Fuel Extra": q_fuel, "Empty": q_emp,
+                        "Empty Night": q_emp_n, "Night Over": q_night, "Day Over": q_day,
+                        "Diesel": q_diesel, "Driver Comm.": q_comm, "Remark": q_rem
+                    })
+                    st.toast("ခရီးစဉ်အသစ်ကို Cloud Database ထဲသို့ သိမ်းဆည်းပြီးပါပြီ!")
+                    st.rerun()
+
+    db_trips = load_trips_df(month_year, selected_vehicle).drop(columns=["Month/Year", "Vehicle No.", "Driver Name"], errors="ignore")
+    if db_trips.empty:
+        db_trips = pd.DataFrame([{
+            "Date": date.today(), "Status": "Trip", "Route (Warehouse)": "",
+            "Base Rate": 0, "Fuel Extra": 0, "Empty": 0, "Empty Night": 0,
+            "Night Over": 0, "Day Over": 0, "Diesel": 0, "Driver Comm.": 0, "Remark": ""
+        }])
+    db_trips_view = db_trips.copy()
+    db_trips_view.insert(0, "Sr. No.", range(1, len(db_trips_view) + 1))
+
+    with st.container(border=True):
+        st.markdown("""
+        <div class="section-header">
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2563EB" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
+                <line x1="16" y1="2" x2="16" y2="6"/>
+                <line x1="8" y1="2" x2="8" y2="6"/>
+                <line x1="3" y1="10" x2="21" y2="10"/>
+            </svg>
+            နေ့စဉ် ခရီးစဉ်မှတ်တမ်းဇယား (Daily Trip Log)
+        </div>
+        """, unsafe_allow_html=True)
+        edited_t_raw = st.data_editor(
+            db_trips_view,
+            num_rows="dynamic",
+            use_container_width=True,
+            hide_index=True,
+            column_config={
+                "Sr. No.": st.column_config.NumberColumn("Sr. No.", disabled=True, width="small"),
+                "Date": st.column_
