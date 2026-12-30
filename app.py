@@ -84,6 +84,17 @@ st.markdown(
         print-color-adjust: exact !important;
     }}
 
+    /* Reduce Streamlit rerun fade-out / overlap ghosting */
+    [data-testid="stAppViewContainer"] .main .block-container,
+    [data-testid="stMainBlockContainer"],
+    [data-testid="stAppViewContainer"] [data-stale="true"] {{
+        transition: none !important;
+        animation: none !important;
+    }}
+    [data-testid="stAppViewContainer"] [data-stale="true"] {{
+        opacity: 0 !important;
+    }}
+
     /* =====================================================================
        HIDE STREAMLIT / GITHUB TOOLBAR, FOOTER & "MANAGE APP" BUTTON
        ===================================================================== */
@@ -3352,8 +3363,15 @@ def get_fleet_summary_df(m_yr):
     )
     dsl = float(t_v["Diesel"].sum()) if not t_v.empty else 0.0
     comm = float(t_v["Driver Comm."].sum()) if not t_v.empty else 0.0
-    drv_net = float(comm + sal_d["Basic Salary"] - sal_d["Deductions"])
     mnt = float(e_v["Amount"].sum()) if not e_v.empty else 0.0
+
+    # Only include Basic Salary & Deductions if vehicle has active trips or expenses this month
+    is_active = (t_cnt > 0) or (g_inc > 0) or (dsl > 0) or (mnt > 0) or (comm > 0)
+    if is_active:
+      drv_net = float(comm + sal_d["Basic Salary"] - sal_d["Deductions"])
+    else:
+      drv_net = 0.0
+
     net_b = g_inc - dsl - drv_net - mnt
     margin = (net_b / g_inc * 100) if g_inc > 0 else 0.0
 
@@ -5517,21 +5535,20 @@ elif nav_page == "Reports & Export":
 
     if show_maint or show_summary:
       preview_html += (
-          '<div style="display:grid; grid-template-columns: 1.2fr 1fr;'
-          ' gap:16px; margin-bottom:14px;">'
+          '<div style="display:flex; gap:16px; align-items:flex-start;">'
       )
       if show_maint:
         preview_html += f"""
-                <div>
-                    <div style="background:#1E293B; color:#FFFFFF; font-size:9px; font-weight:700; padding:5px 8px;">MAINTENANCE & OTHER EXPENSES</div>
+                <div style="flex:1.15;">
+                    <div style="background:#1E293B; color:#FFF; font-size:9px; font-weight:700; padding:5px 8px;">MAINTENANCE & OTHER EXPENSES</div>
                     <table style="width:100%; border-collapse:collapse; font-size:8.5px;">
                         <thead>
-                            <tr style="background:#F1F5F9;">
-                                <th style="border:1px solid #CBD5E1; padding:4px;">No.</th>
-                                <th style="border:1px solid #CBD5E1; padding:4px;">Date</th>
-                                <th style="border:1px solid #CBD5E1; padding:4px;">Description</th>
-                                <th style="border:1px solid #CBD5E1; padding:4px;">Voucher</th>
-                                <th style="border:1px solid #CBD5E1; padding:4px;">Amount</th>
+                            <tr style="background:#334155; color:#FFF;">
+                                <th style="border:1px solid #334155; padding:4px;">No.</th>
+                                <th style="border:1px solid #334155; padding:4px;">Date</th>
+                                <th style="border:1px solid #334155; padding:4px;">Description</th>
+                                <th style="border:1px solid #334155; padding:4px;">Voucher</th>
+                                <th style="border:1px solid #334155; padding:4px;">Amount</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -5544,38 +5561,32 @@ elif nav_page == "Reports & Export":
                     </table>
                 </div>
                 """
-      else:
-        preview_html += "<div></div>"
-
       if show_summary:
         preview_html += f"""
-                <div>
-                    <div style="background:#1E293B; color:#FFFFFF; font-size:9px; font-weight:700; padding:5px 8px;">MONTHLY FINANCIAL SUMMARY</div>
-                    <table style="width:100%; border-collapse:collapse; font-size:8.5px;">
-                        <tr><td style="border:1px solid #CBD5E1; padding:4px;">1. Total Gross Trip Income</td><td style="text-align:right; border:1px solid #CBD5E1; padding:4px;">{sum_gross:,.0f}</td></tr>
+                <div style="flex:1;">
+                    <div style="background:#1E293B; color:#FFF; font-size:9px; font-weight:700; padding:5px 8px;">MONTHLY FINANCIAL SUMMARY</div>
+                    <table style="width:100%; border-collapse:collapse; font-size:8.8px;">
+                        <tr><td style="border:1px solid #CBD5E1; padding:4px;">1. Gross Trip Income</td><td style="text-align:right; border:1px solid #CBD5E1; padding:4px;">{sum_gross:,.0f}</td></tr>
                         <tr><td style="border:1px solid #CBD5E1; padding:4px;">2. (-) Total Diesel Cost</td><td style="text-align:right; border:1px solid #CBD5E1; padding:4px;">{sum_diesel:,.0f}</td></tr>
                         <tr style="background:#F8FAFC; font-weight:700;"><td style="border:1px solid #CBD5E1; padding:4px;">3. Net Operating Balance</td><td style="text-align:right; border:1px solid #CBD5E1; padding:4px;">{sum_net:,.0f}</td></tr>
                         <tr><td style="border:1px solid #CBD5E1; padding:4px;">4. (-) Driver Trip Commission</td><td style="text-align:right; border:1px solid #CBD5E1; padding:4px;">{sum_comm:,.0f}</td></tr>
-                        <tr style="background:#FFFBEB;"><td style="border:1px solid #CBD5E1; padding:4px;">5. (-) Driver Basic Salary</td><td style="text-align:right; border:1px solid #CBD5E1; padding:4px;">{basic_sal_val:,.0f}</td></tr>
-                        <tr style="background:#FFFBEB;"><td style="border:1px solid #CBD5E1; padding:4px;">6. (-) Driver Deductions</td><td style="text-align:right; border:1px solid #CBD5E1; padding:4px;">{ded_val:,.0f}</td></tr>
+                        <tr><td style="border:1px solid #CBD5E1; padding:4px;">5. (-) Driver Basic Salary</td><td style="text-align:right; border:1px solid #CBD5E1; padding:4px;">{basic_sal_val:,.0f}</td></tr>
+                        <tr><td style="border:1px solid #CBD5E1; padding:4px;">6. (-) Driver Deductions</td><td style="text-align:right; border:1px solid #CBD5E1; padding:4px;">{ded_val:,.0f}</td></tr>
                         <tr style="background:#F8FAFC; font-weight:700;"><td style="border:1px solid #CBD5E1; padding:4px;">7. Total Driver Net Pay</td><td style="text-align:right; border:1px solid #CBD5E1; padding:4px;">{total_driver_pay:,.0f}</td></tr>
-                        <tr><td style="border:1px solid #CBD5E1; padding:4px;">8. (-) Maintenance & Expenses</td><td style="text-align:right; border:1px solid #CBD5E1; padding:4px;">{sum_maint:,.0f}</td></tr>
-                        <tr style="background:#DCFCE7; color:#166534; font-weight:800; font-size:9.5px;"><td style="border:1px solid #166534; padding:5px;">9. OWNER NET BALANCE</td><td style="text-align:right; border:1px solid #166534; padding:5px;">{owner_net:,.0f} MMK</td></tr>
+                        <tr><td style="border:1px solid #CBD5E1; padding:4px;">8. (-) Maintenance & Other</td><td style="text-align:right; border:1px solid #CBD5E1; padding:4px;">{sum_maint:,.0f}</td></tr>
+                        <tr style="background:#E2E8F0; font-weight:800; color:#0F172A;"><td style="border:1px solid #1E293B; padding:5px;">9. OWNER NET BALANCE</td><td style="text-align:right; border:1px solid #1E293B; padding:5px;">{owner_net:,.0f} MMK</td></tr>
                     </table>
                 </div>
                 """
-      else:
-        preview_html += "<div></div>"
       preview_html += "</div>"
 
     if show_sig:
       preview_html += f"""
-            <div style="margin-top:26px; display:flex; justify-content:space-between; font-size:9.5px; color:#334155;">
-                <div>Prepared By: ________________________</div>
-                <div>Received By ({esc_html(sal_s['Driver Name'])}): ________________________</div>
-            </div>
+                <div style="margin-top:26px; display:flex; justify-content:space-between; font-size:9.5px; color:#334155;">
+                    <div>Prepared By: _______________________</div>
+                    <div>Received By ({esc_html(sal_s['Driver Name'])}): _______________________</div>
+                </div>
             """
 
     preview_html += "</div></div>"
-    est_height = max(540, 440 + (len(valid_trips) + len(valid_maint)) * 28)
-    components.html(preview_html, height=est_height, scrolling=True)
+    components.html(preview_html, height=620, scrolling=True)
