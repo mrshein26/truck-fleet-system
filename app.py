@@ -84,7 +84,7 @@ st.markdown(
         print-color-adjust: exact !important;
     }}
 
-    /* Reduce Streamlit rerun fade-out / overlap ghosting */
+    /* Fix: Prevent Streamlit rerun ghosting / overlap flickering */
     [data-testid="stAppViewContainer"] .main .block-container,
     [data-testid="stMainBlockContainer"],
     [data-testid="stAppViewContainer"] [data-stale="true"] {{
@@ -92,7 +92,7 @@ st.markdown(
         animation: none !important;
     }}
     [data-testid="stAppViewContainer"] [data-stale="true"] {{
-        opacity: 0.6 !important;
+        opacity: 0 !important;
     }}
 
     /* =====================================================================
@@ -825,8 +825,14 @@ def check_authentication():
       unsafe_allow_html=True,
   )
 
+  # Fix: Inline style locks logo dimensions during Streamlit rerun transitions
   if LOGO_DATA_URI:
-    logo_html = f'<img src="{LOGO_DATA_URI}" alt="Genius Truck Portal Logo"/>'
+    logo_html = (
+        f'<img src="{LOGO_DATA_URI}" alt="Genius Truck Portal Logo"'
+        ' style="width:96px !important; height:96px !important;'
+        ' max-width:96px !important; object-fit:contain; margin:0 auto 8px'
+        ' auto; display:block;" />'
+    )
   else:
     logo_html = (
         '<div style="background:#2563EB;color:#FFF;width:56px;height:56px;'
@@ -992,7 +998,6 @@ def init_db():
             )
         """)
 
-    # Safe migrations for existing databases
     for tbl in ["trips", "expenses"]:
       cur.execute(
           f"ALTER TABLE {tbl} ADD COLUMN IF NOT EXISTS updated_by TEXT"
@@ -1223,9 +1228,9 @@ def filter_entry_expenses(df):
       if "Voucher No." in d.columns
       else ""
   )
-  return d[(desc_clean != "") | (vouch_clean != "") | (d["Amount"] > 0)].reset_index(
-      drop=True
-  )
+  return d[
+      (desc_clean != "") | (vouch_clean != "") | (d["Amount"] > 0)
+  ].reset_index(drop=True)
 
 
 # ---------------------------------------------------------
@@ -1981,7 +1986,6 @@ init_db()
 
 # ---------------------------------------------------------
 # Driver Pay Slip Data Builder & 2-Up A4 Portrait Sheet
-# (Batch Query — Fixes N+1 Performance Issue)
 # ---------------------------------------------------------
 def collect_driver_payslips_from_db(m_yr, target_veh=None, preloaded_trips=None):
   reg_df = load_vehicles_df()
@@ -2340,7 +2344,7 @@ def add_driver_payslip_sheet(wb, payslips):
 
 
 # ---------------------------------------------------------
-# Excel & PDF Export Engine (ENTRY DATA ONLY — No Empty Rows)
+# Excel & PDF Export Engine
 # ---------------------------------------------------------
 def populate_vehicle_sheet(
     ws, veh, m_yr, owner, driver, trips_df, exp_df, basic_sal, drv_ded
@@ -3084,7 +3088,7 @@ def convert_excel_bytes_to_pdf(xlsx_bytes, base_filename):
 
 
 # ---------------------------------------------------------
-# Sidebar Navigation & Mini Icon Rail (Deep Charcoal & Amber)
+# Sidebar Navigation & Mini Icon Rail
 # ---------------------------------------------------------
 vehicles_df = load_vehicles_df()
 routes_df = load_routes_df()
@@ -3413,8 +3417,9 @@ def get_fleet_summary_df(m_yr):
     comm = float(t_v["Driver Comm."].sum()) if not t_v.empty else 0.0
     mnt = float(e_v["Amount"].sum()) if not e_v.empty else 0.0
 
-    # Only include Basic Salary & Deductions if vehicle has active trips or expenses this month
-    is_active = (t_cnt > 0) or (g_inc > 0) or (dsl > 0) or (mnt > 0) or (comm > 0)
+    is_active = (
+        (t_cnt > 0) or (g_inc > 0) or (dsl > 0) or (mnt > 0) or (comm > 0)
+    )
     if is_active:
       drv_net = float(comm + sal_d["Basic Salary"] - sal_d["Deductions"])
     else:
@@ -3442,7 +3447,7 @@ def get_fleet_summary_df(m_yr):
 
 
 # =========================================================
-# PAGE 1: EXECUTIVE DASHBOARD (ADMIN ONLY — SVG SaaS UI)
+# PAGE 1: EXECUTIVE DASHBOARD
 # =========================================================
 if nav_page == "Executive Dashboard" and is_admin:
   st.markdown(
@@ -5269,7 +5274,7 @@ elif nav_page == "Fleet & Rate Master" and is_admin:
 
 
 # =========================================================
-# PAGE 4: REPORTS & EXPORT (SPLIT-SCREEN LIVE A4 PREVIEW)
+# PAGE 4: REPORTS & EXPORT
 # =========================================================
 elif nav_page == "Reports & Export":
   st.markdown(
@@ -5541,21 +5546,21 @@ elif nav_page == "Reports & Export":
                     <table style="width:100%; border-collapse:collapse; font-size:8.5px;">
                         <thead>
                             <tr style="background:#334155; color:#FFFFFF;">
-                                <th style="border:1px solid #334155; padding:5px;">SR</th>
-                                <th style="border:1px solid #334155; padding:5px;">Date</th>
-                                <th style="border:1px solid #334155; padding:5px;">Route</th>
-                                <th style="border:1px solid #334155; padding:5px;">Base</th>
-                                <th style="border:1px solid #334155; padding:5px;">Fuel</th>
-                                <th style="border:1px solid #334155; padding:5px;">Total Rate</th>
-                                <th style="border:1px solid #334155; padding:5px;">Empty</th>
-                                <th style="border:1px solid #334155; padding:5px;">E.Night</th>
-                                <th style="border:1px solid #334155; padding:5px;">N.Over</th>
-                                <th style="border:1px solid #334155; padding:5px;">D.Over</th>
-                                <th style="border:1px solid #334155; padding:5px;">Gross</th>
-                                <th style="border:1px solid #334155; padding:5px;">Diesel</th>
-                                <th style="border:1px solid #334155; padding:5px;">Net</th>
-                                <th style="border:1px solid #334155; padding:5px;">Comm.</th>
-                                <th style="border:1px solid #334155; padding:5px;">Remark</th>
+                                <th style="border:1px solid #334155; padding:4px;">SR</th>
+                                <th style="border:1px solid #334155; padding:4px;">Date</th>
+                                <th style="border:1px solid #334155; padding:4px;">Route (Warehouse)</th>
+                                <th style="border:1px solid #334155; padding:4px;">Base</th>
+                                <th style="border:1px solid #334155; padding:4px;">Fuel</th>
+                                <th style="border:1px solid #334155; padding:4px;">Total</th>
+                                <th style="border:1px solid #334155; padding:4px;">Empty</th>
+                                <th style="border:1px solid #334155; padding:4px;">Emp.N</th>
+                                <th style="border:1px solid #334155; padding:4px;">N.Ovr</th>
+                                <th style="border:1px solid #334155; padding:4px;">D.Ovr</th>
+                                <th style="border:1px solid #334155; padding:4px;">Gross</th>
+                                <th style="border:1px solid #334155; padding:4px;">Diesel</th>
+                                <th style="border:1px solid #334155; padding:4px;">Net Bal</th>
+                                <th style="border:1px solid #334155; padding:4px;">Comm.</th>
+                                <th style="border:1px solid #334155; padding:4px;">Remark</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -5583,16 +5588,15 @@ elif nav_page == "Reports & Export":
 
     if show_maint or show_summary:
       preview_html += (
-          '<div style="display:flex; gap:14px; flex-wrap:wrap;'
-          ' align-items:flex-start;">'
+          '<div style="display:flex; gap:16px; align-items:flex-start;">'
       )
       if show_maint:
         preview_html += f"""
-                    <div style="flex:1.15; min-width:240px;">
-                        <div style="background:#1E293B; color:#FFF; font-size:9.5px; font-weight:700; padding:5px 8px;">MAINTENANCE & OTHER EXPENSES</div>
+                    <div style="flex:1.15;">
+                        <div style="background:#0F172A; color:#FFFFFF; font-size:9.5px; font-weight:700; padding:5px 8px;">MAINTENANCE & OTHER EXPENSES</div>
                         <table style="width:100%; border-collapse:collapse; font-size:8.5px;">
                             <thead>
-                                <tr style="background:#334155; color:#FFF;">
+                                <tr style="background:#334155; color:#FFFFFF;">
                                     <th style="border:1px solid #334155; padding:4px;">No.</th>
                                     <th style="border:1px solid #334155; padding:4px;">Date</th>
                                     <th style="border:1px solid #334155; padding:4px;">Description</th>
@@ -5603,8 +5607,8 @@ elif nav_page == "Reports & Export":
                             <tbody>
                                 {maint_rows_html}
                                 <tr style="background:#E2E8F0; font-weight:700;">
-                                    <td colspan="4" style="border:1px solid #94A3B8; padding:4px; text-align:right;">TOTAL EXPENSES</td>
-                                    <td style="border:1px solid #94A3B8; padding:4px; text-align:right;">{sum_maint:,.0f}</td>
+                                    <td colspan="4" style="border:1px solid #94A3B8; padding:5px; text-align:right;">TOTAL MAINTENANCE</td>
+                                    <td style="border:1px solid #94A3B8; padding:5px; text-align:right;">{sum_maint:,.0f}</td>
                                 </tr>
                             </tbody>
                         </table>
@@ -5612,18 +5616,20 @@ elif nav_page == "Reports & Export":
                 """
       if show_summary:
         preview_html += f"""
-                    <div style="flex:0.85; min-width:210px;">
-                        <div style="background:#1E293B; color:#FFF; font-size:9.5px; font-weight:700; padding:5px 8px;">MONTHLY FINANCIAL SUMMARY</div>
-                        <table style="width:100%; border-collapse:collapse; font-size:8.8px;">
-                            <tr><td style="border:1px solid #CBD5E1; padding:4px;">1. Total Gross Trip Income</td><td style="border:1px solid #CBD5E1; padding:4px; text-align:right;">{sum_gross:,.0f}</td></tr>
-                            <tr><td style="border:1px solid #CBD5E1; padding:4px;">2. (-) Total Diesel Cost</td><td style="border:1px solid #CBD5E1; padding:4px; text-align:right;">{sum_diesel:,.0f}</td></tr>
-                            <tr style="background:#F8FAFC; font-weight:700;"><td style="border:1px solid #CBD5E1; padding:4px;">3. Net Operating Balance</td><td style="border:1px solid #CBD5E1; padding:4px; text-align:right;">{sum_net:,.0f}</td></tr>
-                            <tr><td style="border:1px solid #CBD5E1; padding:4px;">4. (-) Driver Trip Commission</td><td style="border:1px solid #CBD5E1; padding:4px; text-align:right;">{sum_comm:,.0f}</td></tr>
-                            <tr style="background:#FFFBEB;"><td style="border:1px solid #CBD5E1; padding:4px;">5. (-) Driver Basic Salary</td><td style="border:1px solid #CBD5E1; padding:4px; text-align:right;">{basic_sal_val:,.0f}</td></tr>
-                            <tr style="background:#FFFBEB;"><td style="border:1px solid #CBD5E1; padding:4px;">6. (-) Driver Deductions</td><td style="border:1px solid #CBD5E1; padding:4px; text-align:right;">{ded_val:,.0f}</td></tr>
-                            <tr style="background:#F8FAFC; font-weight:700;"><td style="border:1px solid #CBD5E1; padding:4px;">7. Total Driver Net Pay</td><td style="border:1px solid #CBD5E1; padding:4px; text-align:right;">{total_driver_pay:,.0f}</td></tr>
-                            <tr><td style="border:1px solid #CBD5E1; padding:4px;">8. (-) Maint. & Other Exp.</td><td style="border:1px solid #CBD5E1; padding:4px; text-align:right;">{sum_maint:,.0f}</td></tr>
-                            <tr style="background:#E2E8F0; font-weight:800; color:#0F172A;"><td style="border:1px solid #0F172A; padding:5px;">9. OWNER NET BALANCE</td><td style="border:1px solid #0F172A; padding:5px; text-align:right;">{owner_net:,.0f}</td></tr>
+                    <div style="flex:0.85;">
+                        <div style="background:#0F172A; color:#FFFFFF; font-size:9.5px; font-weight:700; padding:5px 8px;">MONTHLY FINANCIAL SUMMARY</div>
+                        <table style="width:100%; border-collapse:collapse; font-size:8.5px;">
+                            <tbody>
+                                <tr><td style="border:1px solid #CBD5E1; padding:4px;">1. Total Gross Trip Income</td><td style="border:1px solid #CBD5E1; padding:4px; text-align:right;">{sum_gross:,.0f}</td></tr>
+                                <tr><td style="border:1px solid #CBD5E1; padding:4px;">2. (-) Total Diesel Cost</td><td style="border:1px solid #CBD5E1; padding:4px; text-align:right;">{sum_diesel:,.0f}</td></tr>
+                                <tr style="background:#F8FAFC; font-weight:700;"><td style="border:1px solid #CBD5E1; padding:4px;">3. Net Operating Balance</td><td style="border:1px solid #CBD5E1; padding:4px; text-align:right;">{sum_net:,.0f}</td></tr>
+                                <tr><td style="border:1px solid #CBD5E1; padding:4px;">4. (-) Driver Trip Commission</td><td style="border:1px solid #CBD5E1; padding:4px; text-align:right;">{sum_comm:,.0f}</td></tr>
+                                <tr style="background:#FFFBEB;"><td style="border:1px solid #CBD5E1; padding:4px;">5. (-) Driver Basic Salary</td><td style="border:1px solid #CBD5E1; padding:4px; text-align:right;">{basic_sal_val:,.0f}</td></tr>
+                                <tr style="background:#FFFBEB;"><td style="border:1px solid #CBD5E1; padding:4px;">6. (-) Driver Deductions / Fines</td><td style="border:1px solid #CBD5E1; padding:4px; text-align:right;">{ded_val:,.0f}</td></tr>
+                                <tr style="background:#F8FAFC; font-weight:700;"><td style="border:1px solid #CBD5E1; padding:4px;">7. Total Driver Net Pay</td><td style="border:1px solid #CBD5E1; padding:4px; text-align:right;">{total_driver_pay:,.0f}</td></tr>
+                                <tr><td style="border:1px solid #CBD5E1; padding:4px;">8. (-) Maintenance & Expenses</td><td style="border:1px solid #CBD5E1; padding:4px; text-align:right;">{sum_maint:,.0f}</td></tr>
+                                <tr style="background:#E2E8F0; font-weight:800; font-size:9.5px;"><td style="border:1px solid #0F172A; padding:5px;">9. OWNER NET BALANCE</td><td style="border:1px solid #0F172A; padding:5px; text-align:right;">{owner_net:,.0f}</td></tr>
+                            </tbody>
                         </table>
                     </div>
                 """
@@ -5631,11 +5637,12 @@ elif nav_page == "Reports & Export":
 
     if show_sig:
       preview_html += f"""
-                <div style="margin-top:26px; display:flex; justify-content:flex-end; font-size:10px; color:#334155;">
-                    <div>Received By ({esc_html(sal_s['Driver Name'])}): ___________________________</div>
+                <div style="margin-top:26px; display:flex; justify-content:space-between; font-size:9.5px; color:#334155;">
+                    <div>Prepared By: ______________________</div>
+                    <div>Received By ({esc_html(sal_s['Driver Name'])}): ______________________</div>
                 </div>
             """
 
     preview_html += "</div></div>"
-    est_height = 460 + (len(valid_trips) * 26) + (len(valid_maint) * 22)
-    components.html(preview_html, height=min(920, max(540, est_height)), scrolling=True)
+    approx_h = 560 + (len(valid_trips) * 24) + (len(valid_maint) * 22)
+    components.html(preview_html, height=min(approx_h, 1100), scrolling=True)
