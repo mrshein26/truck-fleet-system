@@ -373,7 +373,7 @@ st.markdown(
         color: #E2E8F0 !important;
     }}
     section[data-testid="stSidebar"] hr {{
-        border-color: #262C3A !important;
+        border-color: #2A3344 !important;
         margin: 12px 0 !important;
     }}
 
@@ -404,36 +404,28 @@ st.markdown(
     }}
 
     /* Active Navigation Pill */
-    section[data-testid="stSidebar"] div.stElementContainer:has(.nav-active-marker) + div.stElementContainer button,
-    section[data-testid="stSidebar"] div.element-container:has(.nav-active-marker) + div.element-container button {{
+    section[data-testid="stSidebar"] :is(div.stElementContainer, div.element-container):has(.nav-active-marker) + :is(div.stElementContainer, div.element-container) button {{
         background-color: #F97316 !important;
         color: #FFFFFF !important;
         border: 1px solid #EA580C !important;
         font-weight: 700 !important;
     }}
-    section[data-testid="stSidebar"] div.stElementContainer:has(.nav-active-marker) + div.stElementContainer button p,
-    section[data-testid="stSidebar"] div.stElementContainer:has(.nav-active-marker) + div.stElementContainer button span,
-    section[data-testid="stSidebar"] div.stElementContainer:has(.nav-active-marker) + div.stElementContainer button svg,
-    section[data-testid="stSidebar"] div.element-container:has(.nav-active-marker) + div.element-container button p,
-    section[data-testid="stSidebar"] div.element-container:has(.nav-active-marker) + div.element-container button span,
-    section[data-testid="stSidebar"] div.element-container:has(.nav-active-marker) + div.element-container button svg {{
+    section[data-testid="stSidebar"] :is(div.stElementContainer, div.element-container):has(.nav-active-marker) + :is(div.stElementContainer, div.element-container) button :is(p, span, svg) {{
         color: #FFFFFF !important;
         fill: #FFFFFF !important;
         font-weight: 700 !important;
     }}
 
     /* Outline Utility Buttons (Backup) */
-    section[data-testid="stSidebar"] div.stElementContainer:has(.util-backup-marker) + div.stElementContainer button,
-    section[data-testid="stSidebar"] div.element-container:has(.util-backup-marker) + div.element-container button,
+    section[data-testid="stSidebar"] :is(div.stElementContainer, div.element-container):has(.util-backup-marker) + :is(div.stElementContainer, div.element-container) button,
     section[data-testid="stSidebar"] .stDownloadButton > button {{
         background-color: #1E293B !important;
         color: #F8FAFC !important;
-        border: 1px solid #334155 !important;
+        border: 1px solid #475569 !important;
         border-radius: 9px !important;
         font-weight: 600 !important;
     }}
-    section[data-testid="stSidebar"] div.stElementContainer:has(.util-backup-marker) + div.stElementContainer button:hover,
-    section[data-testid="stSidebar"] div.element-container:has(.util-backup-marker) + div.element-container button:hover,
+    section[data-testid="stSidebar"] :is(div.stElementContainer, div.element-container):has(.util-backup-marker) + :is(div.stElementContainer, div.element-container) button:hover,
     section[data-testid="stSidebar"] .stDownloadButton > button:hover {{
         background-color: #273549 !important;
         border-color: #F97316 !important;
@@ -441,76 +433,72 @@ st.markdown(
     }}
 
     /* Logout Button */
-    section[data-testid="stSidebar"] div.stElementContainer:has(.util-logout-marker) + div.stElementContainer button,
-    section[data-testid="stSidebar"] div.element-container:has(.util-logout-marker) + div.element-container button {{
+    section[data-testid="stSidebar"] :is(div.stElementContainer, div.element-container):has(.util-logout-marker) + :is(div.stElementContainer, div.element-container) button {{
         background-color: #2A1518 !important;
         color: #FCA5A5 !important;
         border: 1px solid #991B1B !important;
         border-radius: 9px !important;
         font-weight: 600 !important;
     }}
-    section[data-testid="stSidebar"] div.stElementContainer:has(.util-logout-marker) + div.stElementContainer button p,
-    section[data-testid="stSidebar"] div.stElementContainer:has(.util-logout-marker) + div.stElementContainer button span,
-    section[data-testid="stSidebar"] div.stElementContainer:has(.util-logout-marker) + div.stElementContainer button svg,
-    section[data-testid="stSidebar"] div.element-container:has(.util-logout-marker) + div.element-container button p,
-    section[data-testid="stSidebar"] div.element-container:has(.util-logout-marker) + div.element-container button span,
-    section[data-testid="stSidebar"] div.element-container:has(.util-logout-marker) + div.element-container button svg {{
+    section[data-testid="stSidebar"] :is(div.stElementContainer, div.element-container):has(.util-logout-marker) + :is(div.stElementContainer, div.element-container) button :is(p, span, svg) {{
         color: #FCA5A5 !important;
         fill: #FCA5A5 !important;
     }}
-    section[data-testid="stSidebar"] div.stElementContainer:has(.util-logout-marker) + div.stElementContainer button:hover,
-    section[data-testid="stSidebar"] div.element-container:has(.util-logout-marker) + div.element-container button:hover {{
+    section[data-testid="stSidebar"] :is(div.stElementContainer, div.element-container):has(.util-logout-marker) + :is(div.stElementContainer, div.element-container) button:hover {{
         background-color: #450A0A !important;
         border-color: #EF4444 !important;
         color: #FECACA !important;
     }}
 
     /* Collapse / Expand Toggle Button */
-    section[data-testid="stSidebar"] div.stElementContainer:has(.sb-toggle-marker) + div.stElementContainer button,
-    section[data-testid="stSidebar"] div.element-container:has(.sb-toggle-marker) + div.element-container button {{
+    section[data-testid="stSidebar"] :is(div.stElementContainer, div.element-container):has(.sb-toggle-marker) + :is(div.stElementContainer, div.element-container) button {{
         background-color: #1E293B !important;
         color: #F8FAFC !important;
-        border: 1px solid #334155 !important;
+        border: 1px solid #475569 !important;
         border-radius: 8px !important;
         padding: 4px 6px !important;
         min-height: 32px !important;
         justify-content: center !important;
     }}
-    section[data-testid="stSidebar"] div.stElementContainer:has(.sb-toggle-marker) + div.stElementContainer button:hover,
-    section[data-testid="stSidebar"] div.element-container:has(.sb-toggle-marker) + div.element-container button:hover {{
+    section[data-testid="stSidebar"] :is(div.stElementContainer, div.element-container):has(.sb-toggle-marker) + :is(div.stElementContainer, div.element-container) button:hover {{
         background-color: #273549 !important;
         border-color: #F97316 !important;
         color: #F97316 !important;
     }}
 
-    /* Dark Container Card inside Sidebar */
+    /* Dark Container Card inside Sidebar (Brightened for clearer contrast) */
     section[data-testid="stSidebar"] div[data-testid="stVerticalBlockBorderWrapper"] {{
-        background-color: #161B24 !important;
-        border: 1px solid #2A3344 !important;
+        background-color: #1A2232 !important;
+        border: 1px solid #334155 !important;
         border-radius: 12px !important;
         padding: 8px 10px !important;
         box-shadow: none !important;
     }}
 
-    /* Dark Dropdowns inside Sidebar */
+    /* Dark Dropdowns inside Sidebar (Clearer border + Orange hover) */
     section[data-testid="stSidebar"] div[data-baseweb="select"] > div {{
         background-color: #1E293B !important;
         color: #F8FAFC !important;
-        border: 1px solid #334155 !important;
+        border: 1px solid #475569 !important;
         border-radius: 8px !important;
+        transition: border-color 0.15s ease !important;
+    }}
+    section[data-testid="stSidebar"] div[data-baseweb="select"] > div:hover {{
+        border-color: #F97316 !important;
     }}
     section[data-testid="stSidebar"] div[data-baseweb="select"] span,
     section[data-testid="stSidebar"] div[data-baseweb="select"] svg {{
         color: #F8FAFC !important;
-        fill: #CBD5E1 !important;
+        fill: #E2E8F0 !important;
     }}
 
+    /* Sidebar Labels & Branding (Upgraded #94A3B8 -> #CBD5E1) */
     .sidebar-section-lbl {{
         font-size: 0.70rem;
         font-weight: 700;
         letter-spacing: 0.08em;
         text-transform: uppercase;
-        color: #94A3B8 !important;
+        color: #CBD5E1 !important;
         margin: 6px 0 6px 4px;
     }}
     .sidebar-brand-wrap {{
@@ -537,7 +525,7 @@ st.markdown(
         height: 36px;
         object-fit: cover;
         border-radius: 9px;
-        border: 1px solid #334155;
+        border: 1px solid #475569;
         background-color: #FFFFFF;
         flex-shrink: 0;
     }}
@@ -549,7 +537,7 @@ st.markdown(
     }}
     .sidebar-brand-sub {{
         font-size: 0.70rem;
-        color: #94A3B8 !important;
+        color: #CBD5E1 !important;
         margin-top: 1px;
     }}
     .mini-vehicle-badge {{
@@ -568,13 +556,13 @@ st.markdown(
         align-items: center;
         gap: 6px;
         font-size: 0.78rem;
-        color: #CBD5E1 !important;
+        color: #E2E8F0 !important;
         margin-top: 8px;
     }}
     .sidebar-user-badge {{
         background-color: #1E293B;
         color: #F8FAFC !important;
-        border: 1px solid #334155;
+        border: 1px solid #475569;
         padding: 1px 7px;
         border-radius: 5px;
         font-family: monospace;
@@ -597,19 +585,15 @@ st.markdown(
     }}
 
     /* Hide tiny marker containers so they don't add vertical gaps in Sidebar */
-    section[data-testid="stSidebar"] div.stElementContainer:has(.nav-active-marker),
-    section[data-testid="stSidebar"] div.stElementContainer:has(.util-backup-marker),
-    section[data-testid="stSidebar"] div.stElementContainer:has(.util-logout-marker),
-    section[data-testid="stSidebar"] div.stElementContainer:has(.sb-toggle-marker),
-    section[data-testid="stSidebar"] div.element-container:has(.nav-active-marker),
-    section[data-testid="stSidebar"] div.element-container:has(.util-backup-marker),
-    section[data-testid="stSidebar"] div.element-container:has(.util-logout-marker),
-    section[data-testid="stSidebar"] div.element-container:has(.sb-toggle-marker) {{
+    section[data-testid="stSidebar"] :is(div.stElementContainer, div.element-container):has(:is(.nav-active-marker, .util-backup-marker, .util-logout-marker, .sb-toggle-marker)) {{
         display: none !important;
         margin: 0 !important;
         padding: 0 !important;
     }}
 
+    /* =====================================================================
+       MAIN CONTENT (TABLES, KPI CARDS, BADGES & SECTION BOXES)
+       ===================================================================== */
     div[data-testid="stDataFrame"] [role="columnheader"],
     div[data-testid="stDataEditor"] [role="columnheader"] {{
         text-align: center !important;
@@ -718,7 +702,7 @@ st.markdown(
         box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04) !important;
     }}
 
-    /* Force background colors during Print-to-PDF */
+    /* Force background colors during Print-to-PDF (Fixed * selector) */
     @media print {{
         * {{
             -webkit-print-color-adjust: exact !important;
