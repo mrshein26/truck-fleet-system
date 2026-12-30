@@ -64,7 +64,7 @@ st.set_page_config(
 if "sidebar_mini" not in st.session_state:
   st.session_state["sidebar_mini"] = False
 if "nav_page" not in st.session_state:
-  st.session_state["nav_page"] = "Daily Operations"
+  st.session_state["nav_page"] = "Executive Dashboard"
 if "sel_month" not in st.session_state:
   st.session_state["sel_month"] = "Dec"
 if "sel_year" not in st.session_state:
@@ -614,6 +614,58 @@ st.markdown(
         width: 100% !important;
     }}
 
+    /* Accounting Total Bar under st.data_editor */
+    .acc-total-wrap {{
+        overflow-x: auto;
+        margin-top: -10px;
+        margin-bottom: 10px;
+        border-radius: 0 0 8px 8px;
+    }}
+    .acc-total-table {{
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.80rem;
+        font-variant-numeric: tabular-nums;
+        background-color: #F1F5F9;
+        border-top: 2px solid #1E293B;
+        border-bottom: 3px double #1E293B;
+    }}
+    .acc-total-table td {{
+        padding: 7px 8px;
+        border-right: 1px solid #CBD5E1;
+        white-space: nowrap;
+        font-weight: 700;
+    }}
+    .acc-total-table td:last-child {{
+        border-right: none;
+    }}
+    .acc-lbl {{
+        color: #0F172A;
+        text-align: left;
+    }}
+    .acc-income {{
+        color: #1D4ED8;
+        text-align: right;
+    }}
+    .acc-expense {{
+        color: #DC2626;
+        text-align: right;
+    }}
+    .acc-profit {{
+        color: #166534;
+        background-color: #DCFCE7;
+        text-align: right;
+    }}
+    .acc-loss {{
+        color: #991B1B;
+        background-color: #FEE2E2;
+        text-align: right;
+    }}
+    .acc-neutral {{
+        color: #334155;
+        text-align: right;
+    }}
+
     .kpi-card {{
         background: #FFFFFF;
         border: 1px solid #E2E8F0;
@@ -855,8 +907,9 @@ def check_authentication():
     ):
       if u_in in users_dict and verify_password(p_in, users_dict[u_in]):
         st.session_state["authenticated_user"] = u_in
-        if u_in != "admin":
-          st.session_state["nav_page"] = "Daily Operations"
+        st.session_state["nav_page"] = (
+            "Executive Dashboard" if u_in == "admin" else "Daily Operations"
+        )
         st.rerun()
       else:
         st.error("Username သို့မဟုတ် Password မှားယွင်းနေပါသည်။")
@@ -3116,7 +3169,7 @@ months_list = [
     "Nov",
     "Dec",
 ]
-years_list = [2025, 2026, 2027, 2028, 2029, 2030]
+years_list = list(range(2025, 2041))
 vehicle_list = vehicles_df["Vehicle No."].dropna().tolist()
 if not vehicle_list:
   vehicle_list = ["6D-6342"]
@@ -3450,13 +3503,101 @@ def get_fleet_summary_df(m_yr):
   return df_res
 
 
+# ---------------------------------------------------------
+# Helper: Aggregate All-Fleet Yearly Metrics (Jan - Dec)
+# ---------------------------------------------------------
+def get_fleet_yearly_summary_df(yr):
+  yr_str = str(yr)
+  t_all = load_trips_df()
+  e_all = load_expenses_df()
+
+  t_yr = (
+      t_all[t_all["Month/Year"].astype(str).str.endswith(f"-{yr_str}")].copy()
+      if not t_all.empty
+      else pd.DataFrame()
+  )
+  e_yr = (
+      e_all[e_all["Month/Year"].astype(str).str.endswith(f"-{yr_str}")].copy()
+      if not e_all.empty
+      else pd.DataFrame()
+  )
+
+  months_order = [
+      "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+      "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+  ]
+  monthly_rows = []
+  for m in months_order:
+    m_yr = f"{m}-{yr_str}"
+    t_m = (
+        filter_entry_trips(t_yr[t_yr["Month/Year"] == m_yr])
+        if not t_yr.empty
+        else pd.DataFrame()
+    )
+    e_m = (
+        filter_entry_expenses(e_yr[e_yr["Month/Year"] == m_yr])
+        if not e_yr.empty
+        else pd.DataFrame()
+    )
+    sal_map = load_all_salary_settings_for_month(m_yr)
+
+    t_cnt = int((t_m["Status"] == "Trip").sum()) if not t_m.empty else 0
+    g_inc = (
+        float(
+            t_m[[
+                "Base Rate", "Fuel Extra", "Empty",
+                "Empty Night", "Night Over", "Day Over",
+            ]]
+            .sum()
+            .sum()
+        )
+        if not t_m.empty
+        else 0.0
+    )
+    dsl = float(t_m["Diesel"].sum()) if not t_m.empty else 0.0
+    comm = float(t_m["Driver Comm."].sum()) if not t_m.empty else 0.0
+    mnt = float(e_m["Amount"].sum()) if not e_m.empty else 0.0
+
+    drv_sal_total = 0.0
+    for _, vrow in vehicles_df.iterrows():
+      v_no = vrow["Vehicle No."]
+      t_v = t_m[t_m["Vehicle No."] == v_no] if not t_m.empty else pd.DataFrame()
+      e_v = e_m[e_m["Vehicle No."] == v_no] if not e_m.empty else pd.DataFrame()
+      if not t_v.empty or not e_v.empty:
+        sal_d = sal_map.get(
+            v_no,
+            {
+                "Basic Salary": int(vrow["Basic Salary"]),
+                "Deductions": 0,
+            },
+        )
+        drv_sal_total += float(sal_d["Basic Salary"] - sal_d["Deductions"])
+
+    drv_net = comm + drv_sal_total
+    net_b = g_inc - dsl - drv_net - mnt
+    margin = (net_b / g_inc * 100) if g_inc > 0 else 0.0
+
+    monthly_rows.append({
+        "Month": m_yr,
+        "Trips": t_cnt,
+        "Gross Income": g_inc,
+        "Diesel Cost": dsl,
+        "Driver Net Pay": drv_net,
+        "Maint. & Vouchers": mnt,
+        "Owner Net Balance": net_b,
+        "Margin %": margin,
+    })
+
+  return pd.DataFrame(monthly_rows)
+
+
 # =========================================================
 # PAGE 1: EXECUTIVE DASHBOARD
 # =========================================================
 if nav_page == "Executive Dashboard" and is_admin:
   st.markdown(
       f"""
-    <div style="display:flex; align-items:center; justify-content:space-between; background:#FFFFFF; border:1px solid #E2E8F0; border-radius:12px; padding:16px 22px; margin-bottom:18px; box-shadow:0 2px 6px rgba(15,23,42,0.03);">
+    <div style="display:flex; align-items:center; justify-content:space-between; background:#FFFFFF; border:1px solid #E2E8F0; border-radius:12px; padding:16px 22px; margin-bottom:14px; box-shadow:0 2px 6px rgba(15,23,42,0.03);">
         <div style="display:flex; align-items:center; gap:14px;">
             <div style="background:linear-gradient(135deg, #2563EB, #1D4ED8); width:44px; height:44px; border-radius:10px; display:flex; align-items:center; justify-content:center; color:#FFFFFF; flex-shrink:0; box-shadow:0 4px 10px rgba(37,99,235,0.22);">
                 <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
@@ -3471,7 +3612,7 @@ if nav_page == "Executive Dashboard" and is_admin:
                     <span style="background:#EFF6FF; color:#1D4ED8; border:1px solid #BFDBFE; padding:2px 10px; border-radius:999px; font-weight:700; font-size:0.78rem;">{month_year}</span>
                 </div>
                 <div style="font-size:0.84rem; color:#64748B; margin-top:4px;">
-                    ယာဉ်အားလုံး၏ လစဉ်ဝင်ငွေ၊ လည်ပတ်မှုကုန်ကျစရိတ်နှင့် အသားတင်အမြတ် နှိုင်းယှဉ်ချက်
+                    ယာဉ်အားလုံး၏ လစဉ် / နှစ်စဉ် ဝင်ငွေ၊ လည်ပတ်မှုကုန်ကျစရိတ်နှင့် အသားတင်အမြတ် နှိုင်းယှဉ်ချက်
                 </div>
             </div>
         </div>
@@ -3480,230 +3621,376 @@ if nav_page == "Executive Dashboard" and is_admin:
       unsafe_allow_html=True,
   )
 
-  df_sum = get_fleet_summary_df(month_year)
-
-  tot_trips = int(df_sum["Trips"].sum()) if not df_sum.empty else 0
-  tot_gross = float(df_sum["Gross Income"].sum()) if not df_sum.empty else 0.0
-  tot_diesel = float(df_sum["Diesel Cost"].sum()) if not df_sum.empty else 0.0
-  tot_driver = (
-      float(df_sum["Driver Net Pay"].sum()) if not df_sum.empty else 0.0
+  dash_mode = st.radio(
+      "Statement Period",
+      options=["Monthly Statement", f"Yearly Statement ({sel_year})"],
+      horizontal=True,
+      key="dash_period_mode",
   )
-  tot_maint = (
-      float(df_sum["Maint. & Vouchers"].sum()) if not df_sum.empty else 0.0
-  )
-  tot_cost = tot_diesel + tot_driver + tot_maint
-  tot_net = (
-      float(df_sum["Owner Net Balance"].sum()) if not df_sum.empty else 0.0
-  )
-  overall_margin = (tot_net / tot_gross * 100) if tot_gross > 0 else 0.0
 
-  k1, k2, k3, k4 = st.columns(4)
-  with k1:
-    st.markdown(
-        f"""
-        <div class="kpi-card" style="display:flex; align-items:center; justify-content:space-between;">
-            <div>
-                <div class="kpi-title">Active Fleet & Trips</div>
-                <div class="kpi-value">{tot_trips} Trips</div>
-                <div class="kpi-sub"><span class="badge-blue">{len(vehicles_df)} Vehicles Registered</span></div>
-            </div>
-            <div style="background:#EFF6FF; border:1px solid #BFDBFE; width:42px; height:42px; border-radius:10px; display:flex; align-items:center; justify-content:center; color:#2563EB; flex-shrink:0;">
-                <svg xmlns="http://www.w3.org/2000/svg" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/>
-                    <path d="M15 18H9"/>
-                    <path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/>
-                    <circle cx="17" cy="18" r="2"/>
-                    <circle cx="7" cy="18" r="2"/>
-                </svg>
-            </div>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
-  with k2:
-    st.markdown(
-        f"""
-        <div class="kpi-card" style="display:flex; align-items:center; justify-content:space-between;">
-            <div>
-                <div class="kpi-title">Total Gross Revenue</div>
-                <div class="kpi-value">{tot_gross:,.0f} <span style="font-size:0.85rem;color:#64748B;">MMK</span></div>
-                <div class="kpi-sub"><span class="badge-green">Trip + Extra Charges</span></div>
-            </div>
-            <div style="background:#ECFDF5; border:1px solid #A7F3D0; width:42px; height:42px; border-radius:10px; display:flex; align-items:center; justify-content:center; color:#059669; flex-shrink:0;">
-                <svg xmlns="http://www.w3.org/2000/svg" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/>
-                    <polyline points="16 7 22 7 22 13"/>
-                </svg>
-            </div>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
-  with k3:
-    cost_ratio = (tot_cost / tot_gross * 100) if tot_gross > 0 else 0.0
-    st.markdown(
-        f"""
-        <div class="kpi-card" style="display:flex; align-items:center; justify-content:space-between;">
-            <div>
-                <div class="kpi-title">Total Operating Cost</div>
-                <div class="kpi-value">{tot_cost:,.0f} <span style="font-size:0.85rem;color:#64748B;">MMK</span></div>
-                <div class="kpi-sub"><span class="badge-amber">{cost_ratio:.1f}% of Gross Revenue</span></div>
-            </div>
-            <div style="background:#FFFBEB; border:1px solid #FDE68A; width:42px; height:42px; border-radius:10px; display:flex; align-items:center; justify-content:center; color:#D97706; flex-shrink:0;">
-                <svg xmlns="http://www.w3.org/2000/svg" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/>
-                    <path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/>
-                    <path d="M18 12a2 2 0 0 0 0 4h4v-4Z"/>
-                </svg>
-            </div>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
-  with k4:
-    badge_cls = "badge-green" if tot_net >= 0 else "badge-red"
-    st.markdown(
-        f"""
-        <div class="kpi-card" style="display:flex; align-items:center; justify-content:space-between;">
-            <div>
-                <div class="kpi-title">Owner Net Profit</div>
-                <div class="kpi-value">{tot_net:,.0f} <span style="font-size:0.85rem;color:#64748B;">MMK</span></div>
-                <div class="kpi-sub"><span class="{badge_cls}">Net Margin: {overall_margin:.1f}%</span></div>
-            </div>
-            <div style="background:#ECFDF5; border:1px solid #A7F3D0; width:42px; height:42px; border-radius:10px; display:flex; align-items:center; justify-content:center; color:#10B981; flex-shrink:0;">
-                <svg xmlns="http://www.w3.org/2000/svg" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/>
-                    <path d="m9 12 2 2 4-4"/>
-                </svg>
-            </div>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
+  if dash_mode.startswith("Yearly"):
+    df_yr = get_fleet_yearly_summary_df(sel_year)
+    tot_trips = int(df_yr["Trips"].sum())
+    tot_gross = float(df_yr["Gross Income"].sum())
+    tot_diesel = float(df_yr["Diesel Cost"].sum())
+    tot_driver = float(df_yr["Driver Net Pay"].sum())
+    tot_maint = float(df_yr["Maint. & Vouchers"].sum())
+    tot_cost = tot_diesel + tot_driver + tot_maint
+    tot_net = float(df_yr["Owner Net Balance"].sum())
+    overall_margin = (tot_net / tot_gross * 100) if tot_gross > 0 else 0.0
 
-  ch1, ch2 = st.columns([1.45, 1])
-  with ch1:
-    with st.container(border=True):
+    yk1, yk2, yk3, yk4 = st.columns(4)
+    with yk1:
       st.markdown(
-          '<div class="section-header">ယာဉ်တစ်စီးချင်း ဝင်ငွေနှင့်'
-          " အသားတင်အမြတ် နှိုင်းယှဉ်ချက် (Vehicle Performance)</div>",
+          f"""
+          <div class="kpi-card" style="display:flex; align-items:center; justify-content:space-between;">
+              <div>
+                  <div class="kpi-title">Total Trips ({sel_year})</div>
+                  <div class="kpi-value">{tot_trips:,} Trips</div>
+                  <div class="kpi-sub"><span class="badge-blue">Active across all vehicles</span></div>
+              </div>
+          </div>
+          """,
           unsafe_allow_html=True,
       )
-      if not df_sum.empty and df_sum["Gross Income"].sum() > 0:
-        fig_bar = go.Figure()
-        fig_bar.add_trace(
-            go.Bar(
-                name="Gross Income",
-                x=df_sum["Vehicle No."],
-                y=df_sum["Gross Income"],
-                marker_color="#2563EB",
-            )
-        )
-        fig_bar.add_trace(
-            go.Bar(
-                name="Diesel Cost",
-                x=df_sum["Vehicle No."],
-                y=df_sum["Diesel Cost"],
-                marker_color="#F59E0B",
-            )
-        )
-        fig_bar.add_trace(
-            go.Bar(
-                name="Owner Net Balance",
-                x=df_sum["Vehicle No."],
-                y=df_sum["Owner Net Balance"],
-                marker_color="#10B981",
-            )
-        )
-        fig_bar.update_layout(
-            barmode="group",
-            height=310,
-            margin=dict(l=10, r=10, t=10, b=10),
-            paper_bgcolor="rgba(0,0,0,0)",
-            plot_bgcolor="rgba(0,0,0,0)",
-            legend=dict(
-                orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1
-            ),
-        )
-        st.plotly_chart(fig_bar, use_container_width=True)
-      else:
-        st.info(
-            "ဂရပ်ဖစ်ပြသရန် Daily Operations တွင် ခရီးစဉ်စာရင်းများ"
-            " စတင်ဖြည့်သွင်းပါ။"
-        )
-
-  with ch2:
-    with st.container(border=True):
+    with yk2:
       st.markdown(
-          '<div class="section-header">ကုန်ကျစရိတ် အချိုးအစားခွဲခြမ်းစိတ်ဖြာမှု'
-          " (Cost Breakdown)</div>",
+          f"""
+          <div class="kpi-card" style="display:flex; align-items:center; justify-content:space-between;">
+              <div>
+                  <div class="kpi-title">Gross Revenue ({sel_year})</div>
+                  <div class="kpi-value">{tot_gross:,.0f} <span style="font-size:0.85rem;color:#64748B;">MMK</span></div>
+                  <div class="kpi-sub"><span class="badge-green">Trip + Extra Charges</span></div>
+              </div>
+          </div>
+          """,
           unsafe_allow_html=True,
       )
-      if tot_cost > 0:
-        cost_df = pd.DataFrame({
-            "Category": [
-                "Diesel Cost",
-                "Driver Pay & Comm.",
-                "Maint. & Vouchers",
-            ],
-            "Amount": [tot_diesel, tot_driver, tot_maint],
-        })
-        fig_pie = px.pie(
-            cost_df,
-            names="Category",
-            values="Amount",
-            hole=0.58,
-            color_discrete_sequence=["#F59E0B", "#3B82F6", "#EF4444"],
-        )
-        fig_pie.update_layout(
-            height=310,
-            margin=dict(l=10, r=10, t=10, b=10),
-            paper_bgcolor="rgba(0,0,0,0)",
-            legend=dict(
-                orientation="h",
-                yanchor="bottom",
-                y=-0.15,
-                xanchor="center",
-                x=0.5,
-            ),
-        )
-        st.plotly_chart(fig_pie, use_container_width=True)
-      else:
-        st.info("ကုန်ကျစရိတ် အချက်အလက် မရှိသေးပါ။")
+    with yk3:
+      cost_ratio = (tot_cost / tot_gross * 100) if tot_gross > 0 else 0.0
+      st.markdown(
+          f"""
+          <div class="kpi-card" style="display:flex; align-items:center; justify-content:space-between;">
+              <div>
+                  <div class="kpi-title">Total Operating Cost</div>
+                  <div class="kpi-value">{tot_cost:,.0f} <span style="font-size:0.85rem;color:#64748B;">MMK</span></div>
+                  <div class="kpi-sub"><span class="badge-amber">{cost_ratio:.1f}% of Gross Revenue</span></div>
+              </div>
+          </div>
+          """,
+          unsafe_allow_html=True,
+      )
+    with yk4:
+      badge_cls = "badge-green" if tot_net >= 0 else "badge-red"
+      st.markdown(
+          f"""
+          <div class="kpi-card" style="display:flex; align-items:center; justify-content:space-between;">
+              <div>
+                  <div class="kpi-title">Owner Net Profit</div>
+                  <div class="kpi-value">{tot_net:,.0f} <span style="font-size:0.85rem;color:#64748B;">MMK</span></div>
+                  <div class="kpi-sub"><span class="{badge_cls}">Margin: {overall_margin:.1f}%</span></div>
+              </div>
+          </div>
+          """,
+          unsafe_allow_html=True,
+      )
 
-  st.markdown("<div style='height:8px;'></div>", unsafe_allow_html=True)
-  with st.container(border=True):
-    st.markdown(
-        '<div class="section-header">ယာဉ်အားလုံး လစဉ်စာရင်းချုပ်ဇယား (Fleet'
-        " Summary Matrix)</div>",
-        unsafe_allow_html=True,
+    with st.container(border=True):
+      st.markdown(
+          f'<div class="section-header">Yearly Financial Performance Comparison (Jan - Dec {sel_year})</div>',
+          unsafe_allow_html=True,
+      )
+      fig_yr = go.Figure()
+      fig_yr.add_trace(
+          go.Bar(
+              name="Gross Income",
+              x=df_yr["Month"],
+              y=df_yr["Gross Income"],
+              marker_color="#2563EB",
+          )
+      )
+      fig_yr.add_trace(
+          go.Bar(
+              name="Total Cost",
+              x=df_yr["Month"],
+              y=(
+                  df_yr["Diesel Cost"]
+                  + df_yr["Driver Net Pay"]
+                  + df_yr["Maint. & Vouchers"]
+              ),
+              marker_color="#F59E0B",
+          )
+      )
+      fig_yr.add_trace(
+          go.Bar(
+              name="Owner Net Balance",
+              x=df_yr["Month"],
+              y=df_yr["Owner Net Balance"],
+              marker_color="#10B981",
+          )
+      )
+      fig_yr.update_layout(
+          barmode="group",
+          height=320,
+          margin=dict(l=10, r=10, t=10, b=10),
+          paper_bgcolor="rgba(0,0,0,0)",
+          plot_bgcolor="rgba(0,0,0,0)",
+          legend=dict(
+              orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1
+          ),
+      )
+      st.plotly_chart(fig_yr, use_container_width=True)
+
+    st.markdown("<div style='height:8px;'></div>", unsafe_allow_html=True)
+    with st.container(border=True):
+      st.markdown(
+          f'<div class="section-header">Yearly Financial Summary — {sel_year} (Jan - Dec)</div>',
+          unsafe_allow_html=True,
+      )
+      st.dataframe(
+          df_yr,
+          use_container_width=True,
+          hide_index=True,
+          column_config={
+              "Gross Income": st.column_config.NumberColumn(format="localized"),
+              "Diesel Cost": st.column_config.NumberColumn(format="localized"),
+              "Driver Net Pay": st.column_config.NumberColumn(format="localized"),
+              "Maint. & Vouchers": st.column_config.NumberColumn(
+                  format="localized"
+              ),
+              "Owner Net Balance": st.column_config.NumberColumn(
+                  format="localized"
+              ),
+              "Margin %": st.column_config.ProgressColumn(
+                  format="%.1f%%", min_value=0, max_value=100
+              ),
+          },
+      )
+  else:
+    df_sum = get_fleet_summary_df(month_year)
+
+    tot_trips = int(df_sum["Trips"].sum()) if not df_sum.empty else 0
+    tot_gross = float(df_sum["Gross Income"].sum()) if not df_sum.empty else 0.0
+    tot_diesel = float(df_sum["Diesel Cost"].sum()) if not df_sum.empty else 0.0
+    tot_driver = (
+        float(df_sum["Driver Net Pay"].sum()) if not df_sum.empty else 0.0
     )
-    st.dataframe(
-        df_sum,
-        use_container_width=True,
-        hide_index=True,
-        column_config={
-            "Sr. No.": st.column_config.NumberColumn("Sr. No.", width="small"),
-            "Gross Income": st.column_config.NumberColumn(
-                "Gross Income (MMK)", format="localized"
-            ),
-            "Diesel Cost": st.column_config.NumberColumn(
-                "Diesel Cost (MMK)", format="localized"
-            ),
-            "Driver Net Pay": st.column_config.NumberColumn(
-                "Driver Net Pay (MMK)", format="localized"
-            ),
-            "Maint. & Vouchers": st.column_config.NumberColumn(
-                "Maint. & Vouchers (MMK)", format="localized"
-            ),
-            "Owner Net Balance": st.column_config.NumberColumn(
-                "Owner Net Balance (MMK)", format="localized"
-            ),
-            "Margin %": st.column_config.ProgressColumn(
-                format="%.1f%%", min_value=0, max_value=100
-            ),
-        },
+    tot_maint = (
+        float(df_sum["Maint. & Vouchers"].sum()) if not df_sum.empty else 0.0
     )
+    tot_cost = tot_diesel + tot_driver + tot_maint
+    tot_net = (
+        float(df_sum["Owner Net Balance"].sum()) if not df_sum.empty else 0.0
+    )
+    overall_margin = (tot_net / tot_gross * 100) if tot_gross > 0 else 0.0
+
+    k1, k2, k3, k4 = st.columns(4)
+    with k1:
+      st.markdown(
+          f"""
+          <div class="kpi-card" style="display:flex; align-items:center; justify-content:space-between;">
+              <div>
+                  <div class="kpi-title">Active Fleet & Trips</div>
+                  <div class="kpi-value">{tot_trips} Trips</div>
+                  <div class="kpi-sub"><span class="badge-blue">{len(vehicles_df)} Vehicles Registered</span></div>
+              </div>
+              <div style="background:#EFF6FF; border:1px solid #BFDBFE; width:42px; height:42px; border-radius:10px; display:flex; align-items:center; justify-content:center; color:#2563EB; flex-shrink:0;">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/>
+                      <path d="M15 18H9"/>
+                      <path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/>
+                      <circle cx="17" cy="18" r="2"/>
+                      <circle cx="7" cy="18" r="2"/>
+                  </svg>
+              </div>
+          </div>
+          """,
+          unsafe_allow_html=True,
+      )
+    with k2:
+      st.markdown(
+          f"""
+          <div class="kpi-card" style="display:flex; align-items:center; justify-content:space-between;">
+              <div>
+                  <div class="kpi-title">Total Gross Revenue</div>
+                  <div class="kpi-value">{tot_gross:,.0f} <span style="font-size:0.85rem;color:#64748B;">MMK</span></div>
+                  <div class="kpi-sub"><span class="badge-green">Trip + Extra Charges</span></div>
+              </div>
+              <div style="background:#ECFDF5; border:1px solid #A7F3D0; width:42px; height:42px; border-radius:10px; display:flex; align-items:center; justify-content:center; color:#059669; flex-shrink:0;">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/>
+                      <polyline points="16 7 22 7 22 13"/>
+                  </svg>
+              </div>
+          </div>
+          """,
+          unsafe_allow_html=True,
+      )
+    with k3:
+      cost_ratio = (tot_cost / tot_gross * 100) if tot_gross > 0 else 0.0
+      st.markdown(
+          f"""
+          <div class="kpi-card" style="display:flex; align-items:center; justify-content:space-between;">
+              <div>
+                  <div class="kpi-title">Total Operating Cost</div>
+                  <div class="kpi-value">{tot_cost:,.0f} <span style="font-size:0.85rem;color:#64748B;">MMK</span></div>
+                  <div class="kpi-sub"><span class="badge-amber">{cost_ratio:.1f}% of Gross Revenue</span></div>
+              </div>
+              <div style="background:#FFFBEB; border:1px solid #FDE68A; width:42px; height:42px; border-radius:10px; display:flex; align-items:center; justify-content:center; color:#D97706; flex-shrink:0;">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/>
+                      <path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/>
+                      <path d="M18 12a2 2 0 0 0 0 4h4v-4Z"/>
+                  </svg>
+              </div>
+          </div>
+          """,
+          unsafe_allow_html=True,
+      )
+    with k4:
+      badge_cls = "badge-green" if tot_net >= 0 else "badge-red"
+      st.markdown(
+          f"""
+          <div class="kpi-card" style="display:flex; align-items:center; justify-content:space-between;">
+              <div>
+                  <div class="kpi-title">Owner Net Profit</div>
+                  <div class="kpi-value">{tot_net:,.0f} <span style="font-size:0.85rem;color:#64748B;">MMK</span></div>
+                  <div class="kpi-sub"><span class="{badge_cls}">Net Margin: {overall_margin:.1f}%</span></div>
+              </div>
+              <div style="background:#ECFDF5; border:1px solid #A7F3D0; width:42px; height:42px; border-radius:10px; display:flex; align-items:center; justify-content:center; color:#10B981; flex-shrink:0;">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/>
+                      <path d="m9 12 2 2 4-4"/>
+                  </svg>
+              </div>
+          </div>
+          """,
+          unsafe_allow_html=True,
+      )
+
+    ch1, ch2 = st.columns([1.45, 1])
+    with ch1:
+      with st.container(border=True):
+        st.markdown(
+            '<div class="section-header">ယာဉ်တစ်စီးချင်း ဝင်ငွေနှင့်'
+            " အသားတင်အမြတ် နှိုင်းယှဉ်ချက် (Vehicle Performance)</div>",
+            unsafe_allow_html=True,
+        )
+        if not df_sum.empty and df_sum["Gross Income"].sum() > 0:
+          fig_bar = go.Figure()
+          fig_bar.add_trace(
+              go.Bar(
+                  name="Gross Income",
+                  x=df_sum["Vehicle No."],
+                  y=df_sum["Gross Income"],
+                  marker_color="#2563EB",
+              )
+          )
+          fig_bar.add_trace(
+              go.Bar(
+                  name="Diesel Cost",
+                  x=df_sum["Vehicle No."],
+                  y=df_sum["Diesel Cost"],
+                  marker_color="#F59E0B",
+              )
+          )
+          fig_bar.add_trace(
+              go.Bar(
+                  name="Owner Net Balance",
+                  x=df_sum["Vehicle No."],
+                  y=df_sum["Owner Net Balance"],
+                  marker_color="#10B981",
+              )
+          )
+          fig_bar.update_layout(
+              barmode="group",
+              height=310,
+              margin=dict(l=10, r=10, t=10, b=10),
+              paper_bgcolor="rgba(0,0,0,0)",
+              plot_bgcolor="rgba(0,0,0,0)",
+              legend=dict(
+                  orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1
+              ),
+          )
+          st.plotly_chart(fig_bar, use_container_width=True)
+        else:
+          st.info(
+              "ဂရပ်ဖစ်ပြသရန် Daily Operations တွင် ခရီးစဉ်စာရင်းများ"
+              " စတင်ဖြည့်သွင်းပါ။"
+          )
+
+    with ch2:
+      with st.container(border=True):
+        st.markdown(
+            '<div class="section-header">ကုန်ကျစရိတ် အချိုးအစားခွဲခြမ်းစိတ်ဖြာမှု'
+            " (Cost Breakdown)</div>",
+            unsafe_allow_html=True,
+        )
+        if tot_cost > 0:
+          cost_df = pd.DataFrame({
+              "Category": [
+                  "Diesel Cost",
+                  "Driver Pay & Comm.",
+                  "Maint. & Vouchers",
+              ],
+              "Amount": [tot_diesel, tot_driver, tot_maint],
+          })
+          fig_pie = px.pie(
+              cost_df,
+              names="Category",
+              values="Amount",
+              hole=0.58,
+              color_discrete_sequence=["#F59E0B", "#3B82F6", "#EF4444"],
+          )
+          fig_pie.update_layout(
+              height=310,
+              margin=dict(l=10, r=10, t=10, b=10),
+              paper_bgcolor="rgba(0,0,0,0)",
+              legend=dict(
+                  orientation="h",
+                  yanchor="bottom",
+                  y=-0.15,
+                  xanchor="center",
+                  x=0.5,
+              ),
+          )
+          st.plotly_chart(fig_pie, use_container_width=True)
+        else:
+          st.info("ကုန်ကျစရိတ် အချက်အလက် မရှိသေးပါ။")
+
+    st.markdown("<div style='height:8px;'></div>", unsafe_allow_html=True)
+    with st.container(border=True):
+      st.markdown(
+          '<div class="section-header">ယာဉ်အားလုံး လစဉ်စာရင်းချုပ်ဇယား (Fleet'
+          " Summary Matrix)</div>",
+          unsafe_allow_html=True,
+      )
+      st.dataframe(
+          df_sum,
+          use_container_width=True,
+          hide_index=True,
+          column_config={
+              "Sr. No.": st.column_config.NumberColumn("Sr. No.", width="small"),
+              "Gross Income": st.column_config.NumberColumn(
+                  "Gross Income (MMK)", format="localized"
+              ),
+              "Diesel Cost": st.column_config.NumberColumn(
+                  "Diesel Cost (MMK)", format="localized"
+              ),
+              "Driver Net Pay": st.column_config.NumberColumn(
+                  "Driver Net Pay (MMK)", format="localized"
+              ),
+              "Maint. & Vouchers": st.column_config.NumberColumn(
+                  "Maint. & Vouchers (MMK)", format="localized"
+              ),
+              "Owner Net Balance": st.column_config.NumberColumn(
+                  "Owner Net Balance (MMK)", format="localized"
+              ),
+              "Margin %": st.column_config.ProgressColumn(
+                  format="%.1f%%", min_value=0, max_value=100
+              ),
+          },
+      )
 
 
 # =========================================================
@@ -4034,6 +4321,46 @@ elif nav_page == "Daily Operations":
     )
     edited_t = edited_t_raw.drop(columns=["Sr. No."], errors="ignore")
 
+    # Accounting Total Line for Daily Trip Log
+    t_calc = filter_entry_trips(edited_t)
+    t_cnt_tot = int((t_calc["Status"] == "Trip").sum()) if not t_calc.empty else 0
+    t_base_tot = float(t_calc["Base Rate"].sum()) if not t_calc.empty else 0.0
+    t_fuel_tot = float(t_calc["Fuel Extra"].sum()) if not t_calc.empty else 0.0
+    t_emp_tot = float(t_calc["Empty"].sum()) if not t_calc.empty else 0.0
+    t_empn_tot = float(t_calc["Empty Night"].sum()) if not t_calc.empty else 0.0
+    t_no_tot = float(t_calc["Night Over"].sum()) if not t_calc.empty else 0.0
+    t_do_tot = float(t_calc["Day Over"].sum()) if not t_calc.empty else 0.0
+    t_gross_tot = t_base_tot + t_fuel_tot + t_emp_tot + t_empn_tot + t_no_tot + t_do_tot
+    t_dsl_tot = float(t_calc["Diesel"].sum()) if not t_calc.empty else 0.0
+    t_comm_tot = float(t_calc["Driver Comm."].sum()) if not t_calc.empty else 0.0
+    t_net_tot = t_gross_tot - t_dsl_tot
+    t_net_cls = "acc-profit" if t_net_tot >= 0 else "acc-loss"
+    t_net_str = f"{t_net_tot:,.0f}" if t_net_tot >= 0 else f"({abs(t_net_tot):,.0f})"
+
+    st.markdown(
+        f"""
+        <div class="acc-total-wrap">
+            <table class="acc-total-table">
+                <tr>
+                    <td class="acc-lbl" style="text-align:center;">{t_cnt_tot} Trips</td>
+                    <td class="acc-lbl">TOTAL (MMK)</td>
+                    <td class="acc-income">Base: {t_base_tot:,.0f}</td>
+                    <td class="acc-income">Fuel: {t_fuel_tot:,.0f}</td>
+                    <td class="acc-income">Empty: {t_emp_tot:,.0f}</td>
+                    <td class="acc-income">E.Night: {t_empn_tot:,.0f}</td>
+                    <td class="acc-income">N.Over: {t_no_tot:,.0f}</td>
+                    <td class="acc-income">D.Over: {t_do_tot:,.0f}</td>
+                    <td class="acc-income" style="background:#EFF6FF;">Gross: {t_gross_tot:,.0f}</td>
+                    <td class="acc-expense">Diesel: ({t_dsl_tot:,.0f})</td>
+                    <td class="acc-neutral">Comm.: {t_comm_tot:,.0f}</td>
+                    <td class="{t_net_cls}">Net Op: {t_net_str}</td>
+                </tr>
+            </table>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
     if len(edited_t) > 0:
       with st.expander("Edit / Delete Selected Trip Line", expanded=False):
         trip_row_labels = [
@@ -4303,6 +4630,26 @@ elif nav_page == "Daily Operations":
           key=exp_ed_key,
       )
       edited_e = edited_e_raw.drop(columns=["Sr. No."], errors="ignore")
+
+      # Accounting Total Line for Maintenance & Vouchers
+      e_calc = filter_entry_expenses(edited_e)
+      e_cnt_tot = len(e_calc)
+      e_amt_tot = float(e_calc["Amount"].sum()) if not e_calc.empty else 0.0
+
+      st.markdown(
+          f"""
+          <div class="acc-total-wrap">
+              <table class="acc-total-table">
+                  <tr>
+                      <td class="acc-lbl" style="text-align:center; width:110px;">{e_cnt_tot} Vouchers</td>
+                      <td class="acc-lbl" style="text-align:right;">TOTAL MAINTENANCE &amp; OTHER EXPENSES (MMK)</td>
+                      <td class="acc-expense" style="background:#FEF2F2; width:160px;">({e_amt_tot:,.0f}) MMK</td>
+                  </tr>
+              </table>
+          </div>
+          """,
+          unsafe_allow_html=True,
+      )
 
       if len(edited_e) > 0:
         with st.expander("Edit / Delete Selected Voucher Line", expanded=False):
@@ -5247,7 +5594,7 @@ elif nav_page == "Fleet & Rate Master" and is_admin:
                   unsafe_allow_html=True,
               )
               up_ep = st.form_submit_button(
-                  "Update Expense Preset Immediately", use_container_width=True
+                  "Update Preset Immediately", use_container_width=True
               )
             with epb2:
               st.markdown(
@@ -5273,7 +5620,7 @@ elif nav_page == "Fleet & Rate Master" and is_admin:
               ).reset_index(drop=True)
               save_expense_presets_df(up_epdf)
               st.session_state.pop("master_exp_preset_editor", None)
-              st.toast("Preset ကို ဖျက်လိုက်ပါပြီ!")
+              st.toast("ကားပြင်စရိတ် Preset ကို ဖျက်လိုက်ပါပြီ!")
               st.rerun()
 
 
@@ -5281,502 +5628,310 @@ elif nav_page == "Fleet & Rate Master" and is_admin:
 # PAGE 4: REPORTS & EXPORT
 # =========================================================
 elif nav_page == "Reports & Export":
-    st.markdown(
-        f"""
-        <div style="display:flex; align-items:center; justify-content:space-between; background:#FFFFFF; border:1px solid #E2E8F0; border-radius:12px; padding:16px 22px; margin-bottom:18px; box-shadow:0 2px 6px rgba(15,23,42,0.03);">
+  st.markdown(
+      f"""
+    <div style="display:flex; align-items:center; justify-content:space-between; background:#FFFFFF; border:1px solid #E2E8F0; border-radius:12px; padding:16px 22px; margin-bottom:18px; box-shadow:0 2px 6px rgba(15,23,42,0.03);">
+        <div style="display:flex; align-items:center; gap:14px;">
+            <div style="background:linear-gradient(135deg, #2563EB, #1D4ED8); width:44px; height:44px; border-radius:10px; display:flex; align-items:center; justify-content:center; color:#FFFFFF; flex-shrink:0; box-shadow:0 4px 10px rgba(37,99,235,0.22);">
+                <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                    <polyline points="14 2 14 8 20 8"/>
+                    <line x1="16" y1="13" x2="8" y2="13"/>
+                    <line x1="16" y1="17" x2="8" y2="17"/>
+                    <line x1="10" y1="9" x2="8" y2="9"/>
+                </svg>
+            </div>
             <div>
                 <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-                    <span style="font-size:1.3rem; font-weight:800; color:#0F172A; line-height:1.2;">Reports & Export Builder — Live A4 Preview</span>
-                    <span style="background:#2563EB; color:#FFFFFF; padding:3px 11px; border-radius:999px; font-weight:700; font-size:0.78rem;">{esc_html(month_year)}</span>
-                    <span style="background:#2563EB; color:#FFFFFF; padding:3px 11px; border-radius:999px; font-weight:700; font-size:0.78rem;">Active: {esc_html(selected_vehicle)}</span>
+                    <span style="font-size:1.3rem; font-weight:800; color:#0F172A; line-height:1.2;">Reports &amp; Export Center</span>
+                    <span style="background:#EFF6FF; color:#1D4ED8; border:1px solid #BFDBFE; padding:2px 10px; border-radius:999px; font-weight:700; font-size:0.78rem;">{month_year}</span>
                 </div>
                 <div style="font-size:0.84rem; color:#64748B; margin-top:4px;">
-                    Entry Data အစစ်အမှန်များသာ (အလွတ်တန်းမပါဘဲ) Accounting Standard ဖြင့် တိုက်ရိုက် Live Preview စစ်ဆေးပြီး Excel / PDF ထုတ်ယူနိုင်ပါသည်။
+                    Trip Log (A4 Landscape), All-Fleet Summary Chart နှင့် Driver Pay Slips (2-Up A4 Portrait) တို့ကို Excel / PDF ထုတ်ယူနိုင်ပါသည်
                 </div>
             </div>
         </div>
-        """,
+    </div>
+    """,
+      unsafe_allow_html=True,
+  )
+
+  st.markdown(
+      """
+    <div style="background:#FFFBEB; border:1px solid #FDE68A; border-left:4px solid #F59E0B; border-radius:10px; padding:12px 16px; margin-bottom:18px; display:flex; align-items:center; gap:10px; font-size:0.86rem; color:#92400E;">
+        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#D97706" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;">
+            <path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/>
+            <path d="M9 18h6"/>
+            <path d="M10 22h4"/>
+        </svg>
+        <span><b>Driver Pay Slip:</b> လစာဖြတ်ပိုင်းတစ်စောင်ချင်းစီတွင် ကားအရေအတွက်အလိုက် A4 စာရွက် (၁) ရွက်လျှင် <b>၂ စောင် (2-Up Portrait)</b> အချိုးကျ ထုတ်ပေးထားပြီး အလယ်တွင် <b>CUT HERE</b> လိုင်း ပါဝင်ပါသည်။</span>
+    </div>
+    """,
+      unsafe_allow_html=True,
+  )
+
+  rep_c1, rep_c2, rep_c3 = st.columns(3, gap="medium")
+
+  with rep_c1:
+    with st.container(border=True):
+      st.markdown(
+          f"""
+            <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px;">
+                <span style="background:#EFF6FF; color:#1D4ED8; border:1px solid #BFDBFE; padding:3px 9px; border-radius:6px; font-size:0.71rem; font-weight:700; letter-spacing:0.04em;">A4 LANDSCAPE</span>
+                <span style="font-size:0.78rem; color:#64748B; font-weight:600;">{esc_html(selected_vehicle)}</span>
+            </div>
+            <div style="display:flex; align-items:center; gap:9px; margin-bottom:6px;">
+                <svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#2563EB" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;">
+                    <path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/>
+                    <path d="M15 18H9"/>
+                    <path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/>
+                    <circle cx="17" cy="18" r="2"/>
+                    <circle cx="7" cy="18" r="2"/>
+                </svg>
+                <span style="font-size:1.0rem; font-weight:700; color:#0F172A;">Single Vehicle Trip Report</span>
+            </div>
+            <div style="font-size:0.84rem; color:#64748B; line-height:1.45; margin-bottom:14px; min-height:42px;">
+                ယာဉ်အမှတ် <b style="color:#0F172A;">{esc_html(selected_vehicle)}</b> ({month_year}) ၏ Trip Log, Expenses &amp; Statement Sheet
+            </div>
+            """,
+          unsafe_allow_html=True,
+      )
+      b1, b2 = st.columns(2)
+      with b1:
+        if st.button(
+            "Prepare Excel",
+            use_container_width=True,
+            key="btn_gen_single_xlsx",
+        ):
+          st.session_state["single_xlsx"] = build_fleet_workbook_from_db(
+              month_year,
+              target_veh=selected_vehicle,
+              include_trip_sheets=True,
+              include_payslips=False,
+          )
+      with b2:
+        if st.button(
+            "Prepare PDF", use_container_width=True, key="btn_gen_single_pdf"
+        ):
+          try:
+            with st.spinner("PDF ပြောင်းလဲနေပါသည်..."):
+              xb = build_fleet_workbook_from_db(
+                  month_year,
+                  target_veh=selected_vehicle,
+                  include_trip_sheets=True,
+                  include_payslips=False,
+              )
+              st.session_state["single_pdf"] = convert_excel_bytes_to_pdf(
+                  xb, f"Vehicle_Report_{selected_vehicle}_{month_year}"
+              )
+          except Exception as e:
+            st.error(f"PDF Error: {e}")
+
+      if "single_xlsx" in st.session_state:
+        st.download_button(
+            label="Download Excel (.xlsx)",
+            data=st.session_state["single_xlsx"],
+            file_name=f"Trip_Report_{selected_vehicle}_{month_year}.xlsx",
+            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            use_container_width=True,
+        )
+      if "single_pdf" in st.session_state:
+        st.download_button(
+            label="Download PDF (.pdf)",
+            data=st.session_state["single_pdf"],
+            file_name=f"Trip_Report_{selected_vehicle}_{month_year}.pdf",
+            mime="application/pdf",
+            use_container_width=True,
+        )
+
+  with rep_c2:
+    with st.container(border=True):
+      st.markdown(
+          f"""
+            <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px;">
+                <span style="background:#ECFDF5; color:#047857; border:1px solid #A7F3D0; padding:3px 9px; border-radius:6px; font-size:0.71rem; font-weight:700; letter-spacing:0.04em;">ALL FLEET</span>
+                <span style="font-size:0.78rem; color:#64748B; font-weight:600;">{len(vehicles_df)} Vehicles</span>
+            </div>
+            <div style="display:flex; align-items:center; gap:9px; margin-bottom:6px;">
+                <svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#059669" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;">
+                    <line x1="18" y1="20" x2="18" y2="10"/>
+                    <line x1="12" y1="20" x2="12" y2="4"/>
+                    <line x1="6" y1="20" x2="6" y2="14"/>
+                </svg>
+                <span style="font-size:1.0rem; font-weight:700; color:#0F172A;">All-Fleet Monthly Workbook</span>
+            </div>
+            <div style="font-size:0.84rem; color:#64748B; line-height:1.45; margin-bottom:14px; min-height:42px;">
+                ယာဉ် <b style="color:#0F172A;">{len(vehicles_df)}</b> စီးလုံး၏ Summary Chart, Trip Logs &amp; Statements အပြည့်အစုံ
+            </div>
+            """,
+          unsafe_allow_html=True,
+      )
+      b3, b4 = st.columns(2)
+      with b3:
+        if st.button(
+            "Prepare Excel", use_container_width=True, key="btn_gen_all_xlsx"
+        ):
+          st.session_state["all_xlsx"] = build_fleet_workbook_from_db(
+              month_year,
+              target_veh=None,
+              include_trip_sheets=True,
+              include_payslips=True,
+          )
+      with b4:
+        if st.button(
+            "Prepare PDF", use_container_width=True, key="btn_gen_all_pdf"
+        ):
+          try:
+            with st.spinner("All-Fleet PDF ပြောင်းလဲနေပါသည်..."):
+              xb = build_fleet_workbook_from_db(
+                  month_year,
+                  target_veh=None,
+                  include_trip_sheets=True,
+                  include_payslips=True,
+              )
+              st.session_state["all_pdf"] = convert_excel_bytes_to_pdf(
+                  xb, f"All_Fleet_Report_{month_year}"
+              )
+          except Exception as e:
+            st.error(f"PDF Error: {e}")
+
+      if "all_xlsx" in st.session_state:
+        st.download_button(
+            label="Download All-Fleet (.xlsx)",
+            data=st.session_state["all_xlsx"],
+            file_name=f"All_Fleet_Report_{month_year}.xlsx",
+            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            use_container_width=True,
+        )
+      if "all_pdf" in st.session_state:
+        st.download_button(
+            label="Download All-Fleet (.pdf)",
+            data=st.session_state["all_pdf"],
+            file_name=f"All_Fleet_Report_{month_year}.pdf",
+            mime="application/pdf",
+            use_container_width=True,
+        )
+
+  with rep_c3:
+    with st.container(border=True):
+      st.markdown(
+          """
+            <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px;">
+                <span style="background:#FFFBEB; color:#B45309; border:1px solid #FDE68A; padding:3px 9px; border-radius:6px; font-size:0.71rem; font-weight:700; letter-spacing:0.04em;">2-UP A4 PORTRAIT</span>
+                <span style="font-size:0.78rem; color:#64748B; font-weight:600;">Pay Slips</span>
+            </div>
+            <div style="display:flex; align-items:center; gap:9px; margin-bottom:6px;">
+                <svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#D97706" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;">
+                    <rect x="2" y="5" width="20" height="14" rx="2"/>
+                    <line x1="2" y1="10" x2="22" y2="10"/>
+                </svg>
+                <span style="font-size:1.0rem; font-weight:700; color:#0F172A;">Driver Pay Slips (လစာဖြတ်ပိုင်း)</span>
+            </div>
+            <div style="font-size:0.84rem; color:#64748B; line-height:1.45; margin-bottom:14px; min-height:42px;">
+                ယာဉ်မောင်းအားလုံးအတွက် <b style="color:#0F172A;">CUT HERE</b> လိုင်းပါသော လစာဖြတ်ပိုင်းသီးသန့်
+            </div>
+            """,
+          unsafe_allow_html=True,
+      )
+      b5, b6 = st.columns(2)
+      with b5:
+        if st.button(
+            "Prepare Excel", use_container_width=True, key="btn_gen_slip_xlsx"
+        ):
+          st.session_state["slip_xlsx"] = build_fleet_workbook_from_db(
+              month_year,
+              target_veh=None,
+              include_trip_sheets=False,
+              include_payslips=True,
+          )
+      with b6:
+        if st.button(
+            "Prepare PDF", use_container_width=True, key="btn_gen_slip_pdf"
+        ):
+          try:
+            with st.spinner("Pay Slip PDF ပြောင်းလဲနေပါသည်..."):
+              xb = build_fleet_workbook_from_db(
+                  month_year,
+                  target_veh=None,
+                  include_trip_sheets=False,
+                  include_payslips=True,
+              )
+              st.session_state["slip_pdf"] = convert_excel_bytes_to_pdf(
+                  xb, f"Driver_PaySlips_{month_year}"
+              )
+          except Exception as e:
+            st.error(f"PDF Error: {e}")
+
+      if "slip_xlsx" in st.session_state:
+        st.download_button(
+            label="Download Pay Slips (.xlsx)",
+            data=st.session_state["slip_xlsx"],
+            file_name=f"Driver_PaySlips_{month_year}.xlsx",
+            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            use_container_width=True,
+        )
+      if "slip_pdf" in st.session_state:
+        st.download_button(
+            label="Download Pay Slips (.pdf)",
+            data=st.session_state["slip_pdf"],
+            file_name=f"Driver_PaySlips_{month_year}.pdf",
+            mime="application/pdf",
+            use_container_width=True,
+        )
+
+  st.markdown("<div style='height:12px;'></div>", unsafe_allow_html=True)
+  with st.container(border=True):
+    st.markdown(
+        '<div class="section-header">Browser Direct Preview &amp; Print —'
+        f" {esc_html(selected_vehicle)} ({month_year})</div>",
         unsafe_allow_html=True,
     )
-
-    m_clean = month_year.replace("/", "-")
-    sal_s = load_salary_setting(
-        month_year, selected_vehicle, default_driver, default_owner, default_sal
+    payslips_preview = collect_driver_payslips_from_db(
+        month_year, target_veh=selected_vehicle
     )
-    valid_trips = filter_entry_trips(load_trips_df(month_year, selected_vehicle))
-    valid_maint = filter_entry_expenses(
-        load_expenses_df(month_year, selected_vehicle)
-    )
+    if payslips_preview:
+      p = payslips_preview[0]
+      route_rows_html = "".join([
+          f"<tr><td style='padding:5px 8px;border:1px solid"
+          f" #CBD5E1;'>{esc_html(r['route'])}</td><td style='padding:5px"
+          f" 8px;border:1px solid #CBD5E1;text-align:center;'>{r['count']}</td>"
+          f"<td style='padding:5px 8px;border:1px solid"
+          f" #CBD5E1;text-align:right;'>{r['rate']:,}</td><td"
+          f" style='padding:5px 8px;border:1px solid"
+          f" #CBD5E1;text-align:right;'>{r['amount']:,.0f}</td></tr>"
+          for r in p["routes"]
+      ])
+      if not route_rows_html:
+        route_rows_html = (
+            "<tr><td colspan='4' style='padding:8px;text-align:center;"
+            "color:#64748B;border:1px solid #CBD5E1;'>No trips recorded</td></tr>"
+        )
 
-    # Helper functions for Accounting Standard Formatting
-    def fmt_num(v):
-        return f"{v:,.0f}" if v != 0 else ""
-
-    def fmt_ded(v):
-        """နှုတ်ရမည့် ကိန်းဂဏန်းများကို အနီရောင် + လက်သည်းကွင်းဖြင့် ပြရန်"""
-        if v > 0:
-            return f'<span style="color:#DC2626; font-weight:600;">({v:,.0f})</span>'
-        elif v < 0:
-            return f"{abs(v):,.0f}"
-        return "0"
-
-    col_ctrl, col_prev = st.columns([0.36, 0.64], gap="large")
-
-    with col_ctrl:
-        with st.container(border=True):
-            st.markdown("#### Export Configuration")
-
-            report_options = [
-                "Trip & Expense Report (A4 Landscape)",
-                "Driver Pay Slip (A4 Portrait)",
-                "Combined Full Report (2-in-1)",
-            ]
-            if is_admin:
-                report_options.append("All-Fleet Consolidated Master")
-
-            report_type = st.selectbox(
-                "Report Type", options=report_options, key="opt3_report_type"
-            )
-
-            ps_scope = "Single Driver"
-            if report_type in [
-                "Driver Pay Slip (A4 Portrait)",
-                "Combined Full Report (2-in-1)",
-            ]:
-                ps_scope = st.radio(
-                    "Pay Slip Scope",
-                    options=["Single Driver", "All Drivers (2/pg)"],
-                    horizontal=True,
-                    key="opt3_ps_scope",
-                )
-
-            st.markdown("**Include Preview Sections**")
-            show_trips = st.checkbox(
-                "Monthly Trip Log (Entry Data Only)",
-                value=True,
-                key="opt3_chk_trips",
-                disabled=(report_type == "Driver Pay Slip (A4 Portrait)"),
-            )
-            show_maint = st.checkbox(
-                "Maintenance & Other Expenses",
-                value=True,
-                key="opt3_chk_maint",
-                disabled=(report_type == "Driver Pay Slip (A4 Portrait)"),
-            )
-            show_summary = st.checkbox(
-                "Monthly Financial Summary",
-                value=True,
-                key="opt3_chk_summary",
-                disabled=(report_type == "Driver Pay Slip (A4 Portrait)"),
-            )
-            show_sig = st.checkbox(
-                "Received By Signature Line", value=True, key="opt3_chk_sig"
-            )
-
-            st.divider()
-
-            if report_type == "Trip & Expense Report (A4 Landscape)":
-                target_v, inc_t, inc_p = selected_vehicle, True, False
-                fname = f"{selected_vehicle}_{m_clean}_Trip_Expense_Report"
-            elif report_type == "Driver Pay Slip (A4 Portrait)":
-                is_single = ps_scope == "Single Driver"
-                target_v = selected_vehicle if is_single else None
-                inc_t, inc_p = False, True
-                fname = (
-                    f"{selected_vehicle}_{m_clean}_PaySlip"
-                    if is_single
-                    else f"All_Drivers_{m_clean}_PaySlips"
-                )
-            elif report_type == "Combined Full Report (2-in-1)":
-                target_v, inc_t, inc_p = selected_vehicle, True, True
-                fname = f"{selected_vehicle}_{m_clean}_Full_Report_And_PaySlip"
-            else:
-                target_v, inc_t, inc_p = None, True, True
-                fname = f"All_Fleet_Master_Report_{m_clean}"
-
-            # Cache Excel bytes to prevent rebuilding on every checkbox toggle
-            xlsx_cache_key = f"{month_year}|{target_v}|{inc_t}|{inc_p}|{len(valid_trips)}|{len(valid_maint)}"
-            if st.session_state.get("opt3_xlsx_cache_key") != xlsx_cache_key:
-                st.session_state["opt3_xlsx_bytes"] = build_fleet_workbook_from_db(
-                    month_year,
-                    target_veh=target_v,
-                    include_trip_sheets=inc_t,
-                    include_payslips=inc_p,
-                )
-                st.session_state["opt3_xlsx_cache_key"] = xlsx_cache_key
-
-            export_xlsx = st.session_state["opt3_xlsx_bytes"]
-
-            b1, b2 = st.columns(2, gap="small")
-            with b1:
-                st.download_button(
-                    label="Download Excel",
-                    data=export_xlsx,
-                    file_name=f"{fname}.xlsx",
-                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    use_container_width=True,
-                )
-            with b2:
-                if st.button("Generate PDF", key="opt3_btn_pdf", use_container_width=True):
-                    with st.spinner("Generating PDF..."):
-                        try:
-                            st.session_state["opt3_pdf_bytes"] = convert_excel_bytes_to_pdf(
-                                export_xlsx, fname
-                            )
-                            st.session_state["opt3_pdf_name"] = f"{fname}.pdf"
-                            st.toast("PDF ဖိုင် အသင့်ဖြစ်ပါပြီ!")
-                        except Exception as e:
-                            st.error(f"PDF Error: {e}")
-
-            if (
-                "opt3_pdf_bytes" in st.session_state
-                and st.session_state.get("opt3_pdf_name") == f"{fname}.pdf"
-            ):
-                st.markdown(
-                    '<div class="ready-pdf-badge">✓ Ready: Download PDF</div>',
-                    unsafe_allow_html=True,
-                )
-                st.download_button(
-                    label="Save PDF File",
-                    data=st.session_state["opt3_pdf_bytes"],
-                    file_name=st.session_state["opt3_pdf_name"],
-                    mime="application/pdf",
-                    key="opt3_dl_pdf",
-                    use_container_width=True,
-                )
-
-    with col_prev:
-        # 1. Calculate Trip Totals
-        trips_rows_html = ""
-        sum_base = sum_fuel = sum_rate = sum_empty = sum_enight = sum_nover = (
-            sum_dover
-        ) = sum_gross = sum_diesel = sum_net = sum_comm = 0.0
-        trip_count = 0
-
-        if len(valid_trips) == 0:
-            trips_rows_html = (
-                '<tr><td colspan="15" style="text-align:center; padding:12px;'
-                ' color:#64748B; font-style:italic;">No trip entries'
-                " recorded.</td></tr>"
-            )
-        else:
-            for idx, r in valid_trips.iterrows():
-                is_trip = safe_str(r.get("Status"), "Trip") == "Trip"
-                if is_trip:
-                    trip_count += 1
-                b = float(r.get("Base Rate", 0) or 0)
-                f = float(r.get("Fuel Extra", 0) or 0)
-                tr = b + f
-                e = float(r.get("Empty", 0) or 0)
-                en = float(r.get("Empty Night", 0) or 0)
-                no = float(r.get("Night Over", 0) or 0)
-                do = float(r.get("Day Over", 0) or 0)
-                g = tr + e + en + no + do
-                d = float(r.get("Diesel", 0) or 0)
-                nb = g - d
-                cm = float(r.get("Driver Comm.", 0) or 0)
-
-                sum_base += b
-                sum_fuel += f
-                sum_rate += tr
-                sum_empty += e
-                sum_enight += en
-                sum_nover += no
-                sum_dover += do
-                sum_gross += g
-                sum_diesel += d
-                sum_net += nb
-                sum_comm += cm
-
-                dt_val = r.get("Date")
-                dt_str = (
-                    dt_val.strftime("%d-%m-%Y")
-                    if hasattr(dt_val, "strftime")
-                    else str(dt_val or "")
-                )
-
-                trips_rows_html += f"""
-                <tr>
-                    <td style="text-align:center; border:1px solid #CBD5E1; padding:4px;">{trip_count if is_trip else ''}</td>
-                    <td style="text-align:center; border:1px solid #CBD5E1; padding:4px; white-space:nowrap;">{esc_html(dt_str)}</td>
-                    <td style="border:1px solid #CBD5E1; padding:4px;">{esc_html(r.get('Route (Warehouse)'))}</td>
-                    <td style="text-align:right; border:1px solid #CBD5E1; padding:4px;">{fmt_num(b)}</td>
-                    <td style="text-align:right; border:1px solid #CBD5E1; padding:4px;">{fmt_num(f)}</td>
-                    <td style="text-align:right; border:1px solid #CBD5E1; padding:4px;">{fmt_num(tr)}</td>
-                    <td style="text-align:right; border:1px solid #CBD5E1; padding:4px;">{fmt_num(e)}</td>
-                    <td style="text-align:right; border:1px solid #CBD5E1; padding:4px;">{fmt_num(en)}</td>
-                    <td style="text-align:right; border:1px solid #CBD5E1; padding:4px;">{fmt_num(no)}</td>
-                    <td style="text-align:right; border:1px solid #CBD5E1; padding:4px;">{fmt_num(do)}</td>
-                    <td style="text-align:right; border:1px solid #CBD5E1; padding:4px; font-weight:600;">{fmt_num(g)}</td>
-                    <td style="text-align:right; border:1px solid #CBD5E1; padding:4px; color:#DC2626;">{fmt_num(d)}</td>
-                    <td style="text-align:right; border:1px solid #CBD5E1; padding:4px; font-weight:600;">{fmt_num(nb)}</td>
-                    <td style="text-align:right; border:1px solid #CBD5E1; padding:4px;">{fmt_num(cm)}</td>
-                    <td style="border:1px solid #CBD5E1; padding:4px;">{esc_html(r.get('Remark'))}</td>
-                </tr>
-                """
-
-        # 2. Calculate Maintenance Totals
-        maint_rows_html = ""
-        sum_maint = 0.0
-        if len(valid_maint) == 0:
-            maint_rows_html = (
-                '<tr><td colspan="5" style="text-align:center; padding:10px;'
-                ' color:#64748B; font-style:italic;">No maintenance expenses'
-                " recorded.</td></tr>"
-            )
-        else:
-            for idx, r in valid_maint.iterrows():
-                amt = float(r.get("Amount", 0) or 0)
-                sum_maint += amt
-                dt_val = r.get("Date")
-                dt_str = (
-                    dt_val.strftime("%d-%m-%Y")
-                    if hasattr(dt_val, "strftime")
-                    else str(dt_val or "")
-                )
-                maint_rows_html += f"""
-                <tr>
-                    <td style="text-align:center; border:1px solid #CBD5E1; padding:4px;">{idx+1}</td>
-                    <td style="text-align:center; border:1px solid #CBD5E1; padding:4px; white-space:nowrap;">{esc_html(dt_str)}</td>
-                    <td style="border:1px solid #CBD5E1; padding:4px;">{esc_html(r.get('Description'))} ({esc_html(r.get('Category'))})</td>
-                    <td style="text-align:center; border:1px solid #CBD5E1; padding:4px;">{esc_html(r.get('Voucher No.'))}</td>
-                    <td style="text-align:right; border:1px solid #CBD5E1; padding:4px;">{amt:,.0f}</td>
-                </tr>
-                """
-
-        # 3. Summary & Net Balance Calculations
-        basic_sal_val = float(sal_s.get("Basic Salary", 0) or 0)
-        ded_val = float(sal_s.get("Deductions", 0) or 0)
-        total_driver_pay = sum_comm + basic_sal_val - ded_val
-        owner_net = sum_net - total_driver_pay - sum_maint
-
-        net_bg = "#ECFDF5" if owner_net >= 0 else "#FEF2F2"
-        net_color = "#166534" if owner_net >= 0 else "#DC2626"
-        net_border = "#16A34A" if owner_net >= 0 else "#DC2626"
-        net_str = f"{owner_net:,.0f}" if owner_net >= 0 else f"({abs(owner_net):,.0f})"
-
-        # 4. Render Live Preview based on Report Type
-        if report_type == "Driver Pay Slip (A4 Portrait)":
-            sig_html = ""
-            if show_sig:
-                sig_html = (
-                    '<div style="margin-top:26px; text-align:right; font-size:11px;'
-                    f' color:#1E293B;">Received By ({esc_html(sal_s["Driver Name"])}):'
-                    " ___________________________</div>"
-                )
-            ps_list = collect_driver_payslips_from_db(
-                month_year,
-                target_veh=(
-                    selected_vehicle if ps_scope == "Single Driver" else None
-                ),
-            )
-            cards_html = ""
-            for p in ps_list:
-                rt_rows = ""
-                for rt in p["routes"]:
-                    rt_rows += f"""
-                    <tr>
-                        <td style="border:1px solid #CBD5E1; padding:4px 6px;">{esc_html(rt['route'])}</td>
-                        <td style="border:1px solid #CBD5E1; padding:4px; text-align:center;">{rt['count']}</td>
-                        <td style="border:1px solid #CBD5E1; padding:4px 6px; text-align:right;">{rt['rate']:,.0f}</td>
-                        <td style="border:1px solid #CBD5E1; padding:4px 6px; text-align:right;">{rt['amount']:,.0f}</td>
-                    </tr>
-                    """
-                if not rt_rows:
-                    rt_rows = (
-                        '<tr><td colspan="4" style="border:1px solid #CBD5E1;'
-                        ' padding:8px; text-align:center; color:#64748B;">No'
-                        " completed trips</td></tr>"
-                    )
-
-                p_ded_html = (
-                    f'<span style="color:#DC2626; font-weight:600;">({p["deductions"]:,.0f})</span>'
-                    if p["deductions"] > 0
-                    else "0"
-                )
-                cards_html += f"""
-                <div style="border:1px solid #94A3B8; border-radius:4px; padding:12px; margin-bottom:16px; background:#FFFFFF;">
-                    <div style="background:#1E293B; color:#FFFFFF; padding:7px 12px; font-weight:700; font-size:12px; border-radius:2px;">
-                        GENIUS TRUCK PORTAL &nbsp;|&nbsp; DRIVER PAY SLIP ({esc_html(p['month'])}) &nbsp;|&nbsp; Slip #{esc_html(p['slip_no'])}
-                    </div>
-                    <div style="background:#F1F5F9; padding:5px 10px; font-size:11px; font-weight:600; display:flex; justify-content:space-between; border:1px solid #CBD5E1; border-top:none;">
-                        <span>Driver: {esc_html(p['driver_name'])} ({esc_html(p['vehicle_no'])})</span>
-                        <span>Total Completed Trips: {p['total_trips']} &nbsp;|&nbsp; Date: {date.today().strftime('%d-%b-%Y')}</span>
-                    </div>
-                    <div style="display:flex; gap:12px; margin-top:8px;">
-                        <div style="flex:0.42;">
-                            <table style="width:100%; border-collapse:collapse; font-size:10.5px;">
-                                <tr style="background:#E2E8F0; font-weight:700;">
-                                    <th style="border:1px solid #CBD5E1; padding:4px 6px; text-align:left;">1. SALARY &amp; DEDUCTIONS</th>
-                                    <th style="border:1px solid #CBD5E1; padding:4px 6px; text-align:right;">MMK</th>
-                                </tr>
-                                <tr><td style="border:1px solid #CBD5E1; padding:4px 6px;">Basic Salary</td><td style="border:1px solid #CBD5E1; padding:4px 6px; text-align:right;">{p['basic_salary']:,.0f}</td></tr>
-                                <tr><td style="border:1px solid #CBD5E1; padding:4px 6px;">Trip Commission</td><td style="border:1px solid #CBD5E1; padding:4px 6px; text-align:right;">{p['total_comm']:,.0f}</td></tr>
-                                <tr style="background:#F1F5F9; font-weight:700;"><td style="border:1px solid #CBD5E1; padding:4px 6px;">Gross Pay</td><td style="border:1px solid #CBD5E1; padding:4px 6px; text-align:right;">{p['gross_pay']:,.0f}</td></tr>
-                                <tr><td style="border:1px solid #CBD5E1; padding:4px 6px; color:#DC2626;">(-) Deductions / Fines</td><td style="border:1px solid #CBD5E1; padding:4px 6px; text-align:right;">{p_ded_html}</td></tr>
-                            </table>
-                        </div>
-                        <div style="flex:0.58;">
-                            <table style="width:100%; border-collapse:collapse; font-size:10.5px;">
-                                <tr style="background:#E2E8F0; font-weight:700;">
-                                    <th style="border:1px solid #CBD5E1; padding:4px 6px; text-align:left;">2. TRIP COMMISSION BY ROUTE</th>
-                                    <th style="border:1px solid #CBD5E1; padding:4px; text-align:center;">Trips</th>
-                                    <th style="border:1px solid #CBD5E1; padding:4px 6px; text-align:right;">Rate</th>
-                                    <th style="border:1px solid #CBD5E1; padding:4px 6px; text-align:right;">Total</th>
-                                </tr>
-                                {rt_rows}
-                                <tr style="background:#E2E8F0; font-weight:700;">
-                                    <td style="border:1px solid #CBD5E1; padding:4px 6px;">Total Trips &amp; Commission</td>
-                                    <td style="border:1px solid #CBD5E1; padding:4px; text-align:center;">{p['total_trips']}</td>
-                                    <td style="border:1px solid #CBD5E1; padding:4px;"></td>
-                                    <td style="border:1px solid #CBD5E1; padding:4px 6px; text-align:right;">{p['total_comm']:,.0f}</td>
-                                </tr>
-                            </table>
-                        </div>
-                    </div>
-                    <div style="margin-top:8px; background:#DCFCE7; border:1.5px solid #16A34A; color:#166534; font-weight:800; font-size:12.5px; text-align:center; padding:6px;">
-                        NET PAYABLE AMOUNT : &nbsp; {p['net_pay']:,.0f} MMK
-                    </div>
-                    {sig_html if show_sig else ""}
-                </div>
-                """
-            full_doc_html = f"""
-            <!DOCTYPE html><html><head><meta charset="utf-8"><style>
-                body {{ margin:0; padding:14px; background:#E2E8F0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; color:#0F172A; }}
-                .a4-paper {{ background:#FFFFFF; border:1px solid #CBD5E1; box-shadow:0 4px 14px rgba(15,23,42,0.12); padding:20px; margin:0 auto; max-width:740px; }}
-            </style></head><body><div class="a4-paper">{cards_html}</div></body></html>
-            """
-            components.html(
-                full_doc_html,
-                height=min(980, max(540, len(ps_list) * 340)),
-                scrolling=True,
-            )
-        else:
-            trips_sec_html = ""
-            if show_trips:
-                trips_sec_html = f"""
-                <table style="width:100%; border-collapse:collapse; font-size:8.8px; margin-bottom:14px;">
-                    <thead>
-                        <tr style="background:#334155; color:#FFFFFF;">
-                            <th style="border:1px solid #CBD5E1; padding:5px;">SR</th>
-                            <th style="border:1px solid #CBD5E1; padding:5px;">Date</th>
-                            <th style="border:1px solid #CBD5E1; padding:5px;">Route (Warehouse)</th>
-                            <th style="border:1px solid #CBD5E1; padding:5px;">Base Rate</th>
-                            <th style="border:1px solid #CBD5E1; padding:5px;">Fuel Extra</th>
-                            <th style="border:1px solid #CBD5E1; padding:5px;">Total Rate</th>
-                            <th style="border:1px solid #CBD5E1; padding:5px;">Empty</th>
-                            <th style="border:1px solid #CBD5E1; padding:5px;">Empty Night</th>
-                            <th style="border:1px solid #CBD5E1; padding:5px;">Night Over</th>
-                            <th style="border:1px solid #CBD5E1; padding:5px;">Day Over</th>
-                            <th style="border:1px solid #CBD5E1; padding:5px;">Gross Total</th>
-                            <th style="border:1px solid #CBD5E1; padding:5px;">Diesel</th>
-                            <th style="border:1px solid #CBD5E1; padding:5px;">Net Balance</th>
-                            <th style="border:1px solid #CBD5E1; padding:5px;">Driver Comm.</th>
-                            <th style="border:1px solid #CBD5E1; padding:5px;">Remark</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {trips_rows_html}
-                        <tr style="background:#E2E8F0; font-weight:700; border-top:1.5px solid #1E293B;">
-                            <td style="text-align:center; border:1px solid #CBD5E1; padding:5px;">{trip_count}</td>
-                            <td colspan="2" style="border:1px solid #CBD5E1; padding:5px;">TOTAL TRIPS</td>
-                            <td style="text-align:right; border:1px solid #CBD5E1; padding:5px;">{sum_base:,.0f}</td>
-                            <td style="text-align:right; border:1px solid #CBD5E1; padding:5px;">{sum_fuel:,.0f}</td>
-                            <td style="text-align:right; border:1px solid #CBD5E1; padding:5px;">{sum_rate:,.0f}</td>
-                            <td style="text-align:right; border:1px solid #CBD5E1; padding:5px;">{sum_empty:,.0f}</td>
-                            <td style="text-align:right; border:1px solid #CBD5E1; padding:5px;">{sum_enight:,.0f}</td>
-                            <td style="text-align:right; border:1px solid #CBD5E1; padding:5px;">{sum_nover:,.0f}</td>
-                            <td style="text-align:right; border:1px solid #CBD5E1; padding:5px;">{sum_dover:,.0f}</td>
-                            <td style="text-align:right; border:1px solid #CBD5E1; padding:5px;">{sum_gross:,.0f}</td>
-                            <td style="text-align:right; border:1px solid #CBD5E1; padding:5px; color:#DC2626;">{sum_diesel:,.0f}</td>
-                            <td style="text-align:right; border:1px solid #CBD5E1; padding:5px;">{sum_net:,.0f}</td>
-                            <td style="text-align:right; border:1px solid #CBD5E1; padding:5px;">{sum_comm:,.0f}</td>
-                            <td style="border:1px solid #CBD5E1; padding:5px;"></td>
-                        </tr>
-                    </tbody>
-                </table>
-                """
-
-            maint_sec_html = ""
-            if show_maint:
-                maint_sec_html = f"""
-                <div style="flex:1.15;">
-                    <div style="background:#1E293B; color:#FFFFFF; font-size:9.5px; font-weight:700; padding:5px 8px;">MAINTENANCE &amp; OTHER EXPENSES</div>
-                    <table style="width:100%; border-collapse:collapse; font-size:9px;">
-                        <thead>
-                            <tr style="background:#334155; color:#FFFFFF;">
-                                <th style="border:1px solid #CBD5E1; padding:4px; width:30px;">No.</th>
-                                <th style="border:1px solid #CBD5E1; padding:4px; width:68px;">Date</th>
-                                <th style="border:1px solid #CBD5E1; padding:4px;">Description</th>
-                                <th style="border:1px solid #CBD5E1; padding:4px; width:60px;">Voucher</th>
-                                <th style="border:1px solid #CBD5E1; padding:4px; width:75px;">Amount</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {maint_rows_html}
-                            <tr style="background:#E2E8F0; font-weight:700;">
-                                <td colspan="4" style="text-align:right; border:1px solid #CBD5E1; padding:5px;">TOTAL MAINTENANCE &amp; OTHER EXPENSES</td>
-                                <td style="text-align:right; border:1px solid #CBD5E1; padding:5px; color:#DC2626;">{sum_maint:,.0f}</td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-                """
-
-            sum_sec_html = ""
-            if show_summary:
-                sum_sec_html = f"""
-                <div style="flex:0.85;">
-                    <div style="background:#1E293B; color:#FFFFFF; font-size:9.5px; font-weight:700; padding:5px 8px;">MONTHLY FINANCIAL SUMMARY</div>
-                    <table style="width:100%; border-collapse:collapse; font-size:9.2px;">
-                        <tr><td style="border:1px solid #CBD5E1; padding:4px 6px;">1. Total Gross Trip Income</td><td style="border:1px solid #CBD5E1; padding:4px 6px; text-align:right;">{sum_gross:,.0f}</td></tr>
-                        <tr><td style="border:1px solid #CBD5E1; padding:4px 6px; color:#DC2626;">2. (-) Total Diesel Cost</td><td style="border:1px solid #CBD5E1; padding:4px 6px; text-align:right;">{fmt_ded(sum_diesel)}</td></tr>
-                        <tr style="background:#F8FAFC; font-weight:700;"><td style="border:1px solid #CBD5E1; padding:4px 6px;">3. Net Operating Balance</td><td style="border:1px solid #CBD5E1; padding:4px 6px; text-align:right;">{sum_net:,.0f}</td></tr>
-                        <tr><td style="border:1px solid #CBD5E1; padding:4px 6px;">4. Driver Trip Commission</td><td style="border:1px solid #CBD5E1; padding:4px 6px; text-align:right;">{sum_comm:,.0f}</td></tr>
-                        <tr style="background:#FFFBEB;"><td style="border:1px solid #CBD5E1; padding:4px 6px;">5. Driver Basic Salary</td><td style="border:1px solid #CBD5E1; padding:4px 6px; text-align:right;">{basic_sal_val:,.0f}</td></tr>
-                        <tr style="background:#FFFBEB;"><td style="border:1px solid #CBD5E1; padding:4px 6px; color:#DC2626;">6. (-) Driver Deductions / Fines</td><td style="border:1px solid #CBD5E1; padding:4px 6px; text-align:right;">{fmt_ded(ded_val)}</td></tr>
-                        <tr style="background:#F8FAFC; font-weight:700;"><td style="border:1px solid #CBD5E1; padding:4px 6px;">7. (-) Total Driver Net Pay</td><td style="border:1px solid #CBD5E1; padding:4px 6px; text-align:right;">{fmt_ded(total_driver_pay)}</td></tr>
-                        <tr><td style="border:1px solid #CBD5E1; padding:4px 6px; color:#DC2626;">8. (-) Maintenance &amp; Other Expenses</td><td style="border:1px solid #CBD5E1; padding:4px 6px; text-align:right;">{fmt_ded(sum_maint)}</td></tr>
-                        <tr style="background:{net_bg}; font-weight:800; color:{net_color}; border-top:1.5px solid {net_border}; border-bottom:2px double {net_border};">
-                            <td style="border:1px solid #CBD5E1; padding:6px;">9. OWNER NET BALANCE</td>
-                            <td style="border:1px solid #CBD5E1; padding:6px; text-align:right;">{net_str}</td>
-                        </tr>
-                    </table>
-                </div>
-                """
-
-            sig_block = ""
-            if show_sig:
-                sig_block = f"""
-                <div style="margin-top:24px; display:flex; justify-content:space-between; font-size:10px; color:#334155;">
-                    <div>Prepared By: _______________________</div>
-                    <div>Checked By: _______________________</div>
-                    <div>Owner ({esc_html(sal_s['Owner Name'])}): _______________________</div>
-                </div>
-                """
-
-            full_doc_html = f"""
-            <!DOCTYPE html><html><head><meta charset="utf-8"><style>
-                body {{ margin:0; padding:14px; background:#E2E8F0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; color:#0F172A; }}
-                .a4-paper {{ background:#FFFFFF; border:1px solid #CBD5E1; box-shadow:0 4px 14px rgba(15,23,42,0.12); padding:18px; min-width:860px; }}
-            </style></head><body>
-                <div class="a4-paper">
-                    <div style="background:#1E293B; color:#FFFFFF; text-align:center; font-size:14px; font-weight:800; padding:8px; letter-spacing:0.04em; margin-bottom:10px;">
-                        VEHICLE TRIP &amp; EXPENSE LOG — {esc_html(month_year.upper())} ({esc_html(selected_vehicle)})
-                    </div>
-                    <div style="display:flex; gap:14px; font-size:10px; margin-bottom:12px; align-items:center;">
-                        <div><b>Vehicle:</b> <span style="background:#FFFBEB; border:1px solid #CBD5E1; padding:2px 8px;">{esc_html(selected_vehicle)}</span></div>
-                        <div><b>Month/Year:</b> <span style="background:#FFFBEB; border:1px solid #CBD5E1; padding:2px 8px;">{esc_html(month_year)}</span></div>
-                        <div><b>Owner:</b> <span style="background:#FFFBEB; border:1px solid #CBD5E1; padding:2px 8px;">{esc_html(sal_s['Owner Name'])}</span></div>
-                        <div><b>Driver:</b> <span style="background:#FFFBEB; border:1px solid #CBD5E1; padding:2px 8px;">{esc_html(sal_s['Driver Name'])}</span></div>
-                    </div>
-                    {trips_sec_html}
-                    <div style="display:flex; gap:16px; align-items:flex-start;">
-                        {maint_sec_html}
-                        {sum_sec_html}
-                    </div>
-                    {sig_block}
-                </div>
-            </body></html>
-            """
-            components.html(full_doc_html, height=700, scrolling=True)
+      slip_html = f"""
+      <div style="font-family:Calibri,Arial,sans-serif; color:#0F172A; background:#FFFFFF; border:1px solid #CBD5E1; border-radius:8px; padding:16px;">
+          <div style="background:#1E293B; color:#FFFFFF; padding:8px 12px; font-weight:700; font-size:14px; border-radius:4px 4px 0 0;">
+              GENIUS TRUCK PORTAL &nbsp;|&nbsp; DRIVER PAY SLIP ({esc_html(p['month'])}) &nbsp;|&nbsp; Slip #{p['slip_no']}
+          </div>
+          <div style="background:#F1F5F9; padding:6px 12px; font-size:12px; font-weight:600; display:flex; justify-content:space-between; border:1px solid #CBD5E1; border-top:none;">
+              <span>Driver: {esc_html(p['driver_name'])} ({esc_html(p['vehicle_no'])})</span>
+              <span>Total Completed Trips: {p['total_trips']}</span>
+          </div>
+          <div style="display:flex; gap:12px; margin-top:10px;">
+              <table style="width:45%; border-collapse:collapse; font-size:12px;">
+                  <tr style="background:#F1F5F9;"><th style="text-align:left;padding:6px 8px;border:1px solid #CBD5E1;">1. SALARY &amp; DEDUCTIONS</th><th style="text-align:right;padding:6px 8px;border:1px solid #CBD5E1;">MMK</th></tr>
+                  <tr><td style="padding:5px 8px;border:1px solid #CBD5E1;">Basic Salary</td><td style="padding:5px 8px;border:1px solid #CBD5E1;text-align:right;">{p['basic_salary']:,.0f}</td></tr>
+                  <tr><td style="padding:5px 8px;border:1px solid #CBD5E1;">Trip Commission</td><td style="padding:5px 8px;border:1px solid #CBD5E1;text-align:right;">{p['total_comm']:,.0f}</td></tr>
+                  <tr style="background:#F8FAFC;font-weight:700;"><td style="padding:5px 8px;border:1px solid #CBD5E1;">Gross Pay</td><td style="padding:5px 8px;border:1px solid #CBD5E1;text-align:right;">{p['gross_pay']:,.0f}</td></tr>
+                  <tr><td style="padding:5px 8px;border:1px solid #CBD5E1;">(-) Deductions / Fines</td><td style="padding:5px 8px;border:1px solid #CBD5E1;text-align:right;color:#DC2626;">-{p['deductions']:,.0f}</td></tr>
+              </table>
+              <table style="width:55%; border-collapse:collapse; font-size:12px;">
+                  <tr style="background:#F1F5F9;"><th style="text-align:left;padding:6px 8px;border:1px solid #CBD5E1;">2. COMMISSION BY ROUTE</th><th style="text-align:center;padding:6px 8px;border:1px solid #CBD5E1;">Trips</th><th style="text-align:right;padding:6px 8px;border:1px solid #CBD5E1;">Rate</th><th style="text-align:right;padding:6px 8px;border:1px solid #CBD5E1;">Total</th></tr>
+                  {route_rows_html}
+              </table>
+          </div>
+          <div style="background:#DCFCE7; color:#166534; font-weight:800; font-size:15px; text-align:center; padding:8px; margin-top:10px; border:2px solid #1E293B;">
+              NET PAYABLE AMOUNT : &nbsp; {p['net_pay']:,.0f} MMK
+          </div>
+      </div>
+      """
+      components.html(slip_html, height=290, scrolling=True)
