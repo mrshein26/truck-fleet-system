@@ -4188,7 +4188,7 @@ if nav_page == "Executive Dashboard" and is_admin:
 
 
 # =========================================================
-# PAGE 2: DAILY OPERATIONS
+# PAGE 2: DAILY OPERATIONS (Standard Tables + CRUD Buttons)
 # =========================================================
 elif nav_page == "Daily Operations":
   sal_setting = load_salary_setting(
@@ -4263,89 +4263,25 @@ elif nav_page == "Daily Operations":
           key=f"dd_{selected_vehicle}_{month_year}",
       )
 
-  trips_ed_key = f"trips_ed_{selected_vehicle}_{month_year}"
-  exp_ed_key = f"exp_ed_{selected_vehicle}_{month_year}"
-
-  with st.expander(
-      "+ Quick Add Trip (ဂိုဒေါင်လမ်းကြောင်း ရွေးရုံဖြင့် နှုန်းထား"
-      " အလိုအလျောက်ဖြည့်ရန်)",
-      expanded=False,
+  if (
+      owner_input != sal_setting["Owner Name"]
+      or driver_input != sal_setting["Driver Name"]
+      or int(b_sal_in) != int(sal_setting["Basic Salary"])
+      or int(d_ded_in) != int(sal_setting["Deductions"])
   ):
-    route_options = [
-        "Custom Route (ကိုယ်တိုင်ရိုက်ထည့်ရန်)"
-    ] + routes_df["Route Name"].tolist()
-    sel_route_preset = st.selectbox(
-        "Select Warehouse Route Preset", options=route_options
+    save_salary_setting(
+        month_year,
+        selected_vehicle,
+        driver_input,
+        owner_input,
+        b_sal_in,
+        d_ded_in,
     )
+    st.rerun()
 
-    preset_base, preset_fuel, preset_comm = 0, 0, 0
-    preset_route_text = ""
-    if sel_route_preset != "Custom Route (ကိုယ်တိုင်ရိုက်ထည့်ရန်)":
-      r_match = routes_df[routes_df["Route Name"] == sel_route_preset].iloc[0]
-      preset_base = int(r_match["Base Rate"])
-      preset_fuel = int(r_match["Fuel Extra"])
-      preset_comm = int(r_match["Driver Comm."])
-      preset_route_text = sel_route_preset
-
-    with st.form("quick_trip_form", clear_on_submit=True):
-      qc1, qc2, qc3, qc4 = st.columns([1, 1, 2, 1])
-      q_date = qc1.date_input("Date", value=date.today())
-      q_status = qc2.selectbox(
-          "Status", options=["Trip", "Maintenance", "Off/Leave"]
-      )
-      q_route = qc3.text_input("Route (Warehouse)", value=preset_route_text)
-      q_diesel = qc4.number_input(
-          "Diesel (MMK)", min_value=0, step=5000, value=0
-      )
-
-      qf1, qf2, qf3, qf4, qf5, qf6 = st.columns(6)
-      q_base = qf1.number_input(
-          "Base Rate", min_value=0, step=5000, value=preset_base
-      )
-      q_fuel = qf2.number_input(
-          "Fuel Extra", min_value=0, step=5000, value=preset_fuel
-      )
-      q_emp = qf3.number_input("Empty", min_value=0, step=5000, value=0)
-      q_emp_n = qf4.number_input("Empty Night", min_value=0, step=5000, value=0)
-      q_night = qf5.number_input("Night Over", min_value=0, step=5000, value=0)
-      q_day = qf6.number_input("Day Over", min_value=0, step=5000, value=0)
-
-      qb1, qb2 = st.columns([1, 3])
-      q_comm = qb1.number_input(
-          "Driver Comm.", min_value=0, step=5000, value=preset_comm
-      )
-      q_rem = qb2.text_input(
-          "Remark", placeholder="ဥပမာ - ညအိပ်စောင့်၊ ဂိတ်ကြေး..."
-      )
-
-      render_html('<div class="btn-royal-marker"></div>')
-      if st.form_submit_button(
-          "+ Add Trip & Save to Cloud", use_container_width=True
-      ):
-        insert_single_trip(
-            month_year,
-            selected_vehicle,
-            driver_input,
-            {
-                "Date": q_date,
-                "Status": q_status,
-                "Route (Warehouse)": q_route,
-                "Base Rate": q_base,
-                "Fuel Extra": q_fuel,
-                "Empty": q_emp,
-                "Empty Night": q_emp_n,
-                "Night Over": q_night,
-                "Day Over": q_day,
-                "Diesel": q_diesel,
-                "Driver Comm.": q_comm,
-                "Remark": q_rem,
-            },
-            actor=current_user,
-        )
-        st.session_state.pop(trips_ed_key, None)
-        st.toast("ခရီးစဉ်အသစ်ကို Cloud Database ထဲသို့ သိမ်းဆည်းပြီးပါပြီ!")
-        st.rerun()
-
+  # ---------------------------------------------------------
+  # 1. DAILY TRIP LOG (Read-Only Standard Table)
+  # ---------------------------------------------------------
   t_log_df = filter_entry_trips(db_trips_raw)
   t_cnt_tot = int((t_log_df["Status"] == "Trip").sum()) if not t_log_df.empty else 0
   t_base_tot = float(t_log_df["Base Rate"].sum()) if not t_log_df.empty else 0.0
@@ -4363,12 +4299,15 @@ elif nav_page == "Daily Operations":
   if t_log_df.empty:
     log_rows_html = (
         '<tr><td colspan="15" class="center" style="padding:18px; color:#64748B;">'
-        "ယခုလအတွက် ခရီးစဉ်မှတ်တမ်း မရှိသေးပါ။ (+ Quick Add Trip မှတဆင့် ထည့်သွင်းနိုင်ပါသည်)</td></tr>"
+        "ယခုလအတွက် ခရီးစဉ်မှတ်တမ်း မရှိသေးပါ။ (အောက်ပါ ➕ Add Trip ခလုတ်မှ ထည့်သွင်းနိုင်ပါသည်)</td></tr>"
     )
   else:
     for idx, r in t_log_df.iterrows():
       st_val = safe_str(r.get("Status"), "Trip")
-      pill_cls = "trip-pill" if st_val == "Trip" else ("maint-pill" if st_val == "Maintenance" else "off-pill")
+      pill_cls = (
+          "trip-pill" if st_val == "Trip"
+          else ("maint-pill" if st_val == "Maintenance" else "off-pill")
+      )
       dt_val = r.get("Date")
       dt_str = dt_val.strftime("%d-%m-%Y") if hasattr(dt_val, "strftime") else str(dt_val or "")
       b_v = float(r.get("Base Rate", 0) or 0)
@@ -4384,21 +4323,21 @@ elif nav_page == "Daily Operations":
 
       log_rows_html += (
           f"<tr>"
-          f"<td class=\"center\">{idx + 1}</td>"
-          f"<td class=\"center\">{esc_html(dt_str)}</td>"
-          f"<td class=\"center\"><span class=\"{pill_cls}\">{esc_html(st_val)}</span></td>"
-          f"<td class=\"left\">{esc_html(r.get('Route (Warehouse)') or '-')}</td>"
+          f'<td class="center">{idx + 1}</td>'
+          f'<td class="center">{esc_html(dt_str)}</td>'
+          f'<td class="center"><span class="{pill_cls}">{esc_html(st_val)}</span></td>'
+          f'<td class="left">{esc_html(r.get("Route (Warehouse)") or "-")}</td>'
           f"<td>{fmt_acc(b_v)}</td>"
           f"<td>{fmt_acc(f_v)}</td>"
           f"<td>{fmt_acc(e_v)}</td>"
           f"<td>{fmt_acc(en_v)}</td>"
           f"<td>{fmt_acc(no_v)}</td>"
           f"<td>{fmt_acc(do_v)}</td>"
-          f"<td class=\"col-blue\">{fmt_acc(g_v)}</td>"
-          f"<td class=\"{'col-red' if d_v > 0 else ''}\">{fmt_neg_acc(d_v)}</td>"
-          f"<td class=\"{'col-green' if n_v >= 0 else 'col-red'}\">{fmt_acc(n_v)}</td>"
+          f'<td class="col-blue">{fmt_acc(g_v)}</td>'
+          f'<td class="{"col-red" if d_v > 0 else ""}">{fmt_neg_acc(d_v)}</td>'
+          f'<td class="{"col-green" if n_v >= 0 else "col-red"}">{fmt_acc(n_v)}</td>'
           f"<td>{fmt_acc(c_v)}</td>"
-          f"<td class=\"left\">{esc_html(r.get('Remark') or '-')}</td>"
+          f'<td class="left">{esc_html(r.get("Remark") or "-")}</td>'
           f"</tr>"
       )
 
@@ -4483,247 +4422,346 @@ elif nav_page == "Daily Operations":
             </table>
         </div>
         """
-    )           
-
-  db_trips = db_trips_raw.copy()
-  if db_trips.empty:
-    db_trips = pd.DataFrame([{
-        "Date": date.today(),
-        "Status": "Trip",
-        "Route (Warehouse)": "",
-        "Base Rate": 0.0,
-        "Fuel Extra": 0.0,
-        "Empty": 0.0,
-        "Empty Night": 0.0,
-        "Night Over": 0.0,
-        "Day Over": 0.0,
-        "Diesel": 0.0,
-        "Driver Comm.": 0.0,
-        "Remark": "",
-    }])
-  db_trips_view = db_trips.copy()
-  db_trips_view.insert(0, "Sr. No.", range(1, len(db_trips_view) + 1))
-
-  with st.expander("Edit / Inline Table Editor (ခရီးစဉ်များ တိုက်ရိုက်ပြင်ဆင်ရန်)", expanded=False):
-    edited_t_raw = st.data_editor(
-        db_trips_view,
-        num_rows="dynamic",
-        use_container_width=True,
-        hide_index=True,
-        column_config={
-            "Sr. No.": st.column_config.NumberColumn(
-                "Sr. No.", disabled=True, width="small"
-            ),
-            "Date": st.column_config.DateColumn(
-                "Date", format="DD-MM-YYYY", required=True
-            ),
-            "Status": st.column_config.SelectboxColumn(
-                "Status",
-                options=["Trip", "Maintenance", "Off/Leave"],
-                required=True,
-            ),
-            "Route (Warehouse)": st.column_config.TextColumn(
-                "Route (Warehouse)", width="medium"
-            ),
-            "Base Rate": st.column_config.NumberColumn(
-                "Base Rate", min_value=0, step=1000, format="localized"
-            ),
-            "Fuel Extra": st.column_config.NumberColumn(
-                "Fuel Extra", min_value=0, step=1000, format="localized"
-            ),
-            "Empty": st.column_config.NumberColumn(
-                "Empty", min_value=0, step=1000, format="localized"
-            ),
-            "Empty Night": st.column_config.NumberColumn(
-                "Empty Night", min_value=0, step=1000, format="localized"
-            ),
-            "Night Over": st.column_config.NumberColumn(
-                "Night Over", min_value=0, step=1000, format="localized"
-            ),
-            "Day Over": st.column_config.NumberColumn(
-                "Day Over", min_value=0, step=1000, format="localized"
-            ),
-            "Diesel": st.column_config.NumberColumn(
-                "Diesel", min_value=0, step=1000, format="localized"
-            ),
-            "Driver Comm.": st.column_config.NumberColumn(
-                "Driver Comm.", min_value=0, step=1000, format="localized"
-            ),
-            "Remark": st.column_config.TextColumn("Remark", width="medium"),
-        },
-        key=trips_ed_key,
-    )
-    edited_t = edited_t_raw.drop(columns=["Sr. No."], errors="ignore")
-
-  render_html("<div style='height:8px;'></div>")
-  with st.expander("+ Quick Add Maintenance & Voucher", expanded=False):
-    exp_preset_options = [
-        "Custom Expense (ကိုယ်တိုင်ရိုက်ထည့်ရန်)"
-    ] + exp_presets_df["Preset Name"].tolist()
-    sel_exp_preset = st.selectbox(
-        "Select Expense / Maintenance Preset", options=exp_preset_options
     )
 
-    preset_cat, preset_desc, preset_amt = "Repair/Service", "", 0
-    if sel_exp_preset != "Custom Expense (ကိုယ်တိုင်ရိုက်ထည့်ရန်)":
-      e_match = exp_presets_df[
-          exp_presets_df["Preset Name"] == sel_exp_preset
-      ].iloc[0]
-      preset_cat = str(e_match["Category"])
-      preset_desc = str(e_match["Description"])
-      preset_amt = int(e_match["Default Amount"])
+  # --- TRIP CRUD CONTROL PANEL ---
+  with st.container(border=True):
+    trip_action = st.radio(
+        "Trip Action",
+        options=["➕ Add Trip", "✏️ Edit / Update Trip", "🗑️ Delete Trip"],
+        horizontal=True,
+        key=f"trip_crud_mode_{selected_vehicle}_{month_year}",
+        label_visibility="collapsed",
+    )
 
-    cat_list = [
-        "Repair/Service",
-        "Spare Parts/Tyre",
-        "YCDC/Gate Fee",
-        "Other Expense",
-    ]
-    default_cat_idx = cat_list.index(preset_cat) if preset_cat in cat_list else 0
+    if trip_action == "➕ Add Trip":
+      route_options = ["Custom Route (ကိုယ်တိုင်ရိုက်ထည့်ရန်)"] + routes_df["Route Name"].tolist()
+      sel_route_preset = st.selectbox("Select Warehouse Route Preset", options=route_options, key="add_t_preset")
 
-    with st.form("quick_expense_form", clear_on_submit=True):
-      ec1, ec2, ec3 = st.columns([1, 1.2, 2])
-      e_date = ec1.date_input("Date", value=date.today())
-      e_cat = ec2.selectbox("Category", options=cat_list, index=default_cat_idx)
-      e_desc = ec3.text_input(
-          "Description",
-          value=preset_desc,
-          placeholder="ဥပမာ - အင်ဂျင်ဝိုင်လဲခြင်း၊ တာယာဖာခြင်း...",
-      )
+      preset_base, preset_fuel, preset_comm = 0, 0, 0
+      preset_route_text = ""
+      if sel_route_preset != "Custom Route (ကိုယ်တိုင်ရိုက်ထည့်ရန်)":
+        r_match = routes_df[routes_df["Route Name"] == sel_route_preset].iloc[0]
+        preset_base = int(r_match["Base Rate"])
+        preset_fuel = int(r_match["Fuel Extra"])
+        preset_comm = int(r_match["Driver Comm."])
+        preset_route_text = sel_route_preset
 
-      eb1, eb2 = st.columns([1, 1])
-      e_voucher = eb1.text_input("Voucher No.", placeholder="ဥပမာ - V-001")
-      e_amount = eb2.number_input(
-          "Amount (MMK)", min_value=0, step=1000, value=preset_amt
-      )
+      with st.form("quick_trip_form", clear_on_submit=True):
+        qc1, qc2, qc3, qc4 = st.columns([1, 1, 2, 1])
+        q_date = qc1.date_input("Date", value=date.today())
+        q_status = qc2.selectbox("Status", options=["Trip", "Maintenance", "Off/Leave"])
+        q_route = qc3.text_input("Route (Warehouse)", value=preset_route_text)
+        q_diesel = qc4.number_input("Diesel (MMK)", min_value=0, step=5000, value=0)
 
-      render_html('<div class="btn-royal-marker"></div>')
-      if st.form_submit_button(
-          "Add Expense & Save to Cloud", use_container_width=True
-      ):
-        insert_single_expense(
-            month_year,
-            selected_vehicle,
-            {
-                "Date": e_date,
-                "Category": e_cat,
-                "Description": e_desc,
-                "Voucher No.": e_voucher,
-                "Amount": e_amount,
-            },
-            actor=current_user,
+        qf1, qf2, qf3, qf4, qf5, qf6 = st.columns(6)
+        q_base = qf1.number_input("Base Rate", min_value=0, step=5000, value=preset_base)
+        q_fuel = qf2.number_input("Fuel Extra", min_value=0, step=5000, value=preset_fuel)
+        q_emp = qf3.number_input("Empty", min_value=0, step=5000, value=0)
+        q_emp_n = qf4.number_input("Empty Night", min_value=0, step=5000, value=0)
+        q_night = qf5.number_input("Night Over", min_value=0, step=5000, value=0)
+        q_day = qf6.number_input("Day Over", min_value=0, step=5000, value=0)
+
+        qb1, qb2 = st.columns([1, 3])
+        q_comm = qb1.number_input("Driver Comm.", min_value=0, step=5000, value=preset_comm)
+        q_rem = qb2.text_input("Remark", placeholder="ဥပမာ - ညအိပ်စောင့်၊ ဂိတ်ကြေး...")
+
+        render_html('<div class="btn-emerald-marker"></div>')
+        if st.form_submit_button("💾 Save New Trip", use_container_width=True):
+          insert_single_trip(
+              month_year,
+              selected_vehicle,
+              driver_input,
+              {
+                  "Date": q_date,
+                  "Status": q_status,
+                  "Route (Warehouse)": q_route,
+                  "Base Rate": q_base,
+                  "Fuel Extra": q_fuel,
+                  "Empty": q_emp,
+                  "Empty Night": q_emp_n,
+                  "Night Over": q_night,
+                  "Day Over": q_day,
+                  "Diesel": q_diesel,
+                  "Driver Comm.": q_comm,
+                  "Remark": q_rem,
+              },
+              actor=current_user,
+          )
+          st.toast("ခရီးစဉ်အသစ်ကို Cloud ထဲသို့ သိမ်းဆည်းပြီးပါပြီ!")
+          st.rerun()
+
+    elif trip_action == "✏️ Edit / Update Trip":
+      if t_log_df.empty:
+        st.info("ပြင်ဆင်ရန် ခရီးစဉ်မှတ်တမ်း မရှိသေးပါ။")
+      else:
+        t_labels = [
+            f"#{i+1} | {r['Date'].strftime('%d-%m-%Y') if hasattr(r['Date'], 'strftime') else r['Date']} | {safe_str(r['Route (Warehouse)'], '-')} | Base: {float(r['Base Rate']):,.0f}"
+            for i, r in t_log_df.iterrows()
+        ]
+        sel_t_idx = st.selectbox(
+            "ပြင်ဆင်လိုသော ခရီးစဉ်ကို ရွေးပါ",
+            options=range(len(t_labels)),
+            format_func=lambda i: t_labels[i],
+            key=f"sel_t_edit_{selected_vehicle}_{month_year}",
         )
-        st.session_state.pop(exp_ed_key, None)
-        st.toast("ကားပြင်စရိတ် / ဘောက်ချာအသစ်ကို သိမ်းဆည်းပြီးပါပြီ!")
-        st.rerun()
+        tr = t_log_df.iloc[sel_t_idx]
+        st_opts = ["Trip", "Maintenance", "Off/Leave"]
+        cur_st = safe_str(tr.get("Status"), "Trip")
+        st_idx = st_opts.index(cur_st) if cur_st in st_opts else 0
+
+        with st.form("form_edit_trip"):
+          ec1, ec2, ec3, ec4 = st.columns([1, 1, 2, 1])
+          e_date = ec1.date_input("Date", value=tr.get("Date") or date.today())
+          e_status = ec2.selectbox("Status", options=st_opts, index=st_idx)
+          e_route = ec3.text_input("Route (Warehouse)", value=safe_str(tr.get("Route (Warehouse)")))
+          e_diesel = ec4.number_input("Diesel (MMK)", min_value=0, step=5000, value=int(float(tr.get("Diesel", 0) or 0)))
+
+          ef1, ef2, ef3, ef4, ef5, ef6 = st.columns(6)
+          e_base = ef1.number_input("Base Rate", min_value=0, step=5000, value=int(float(tr.get("Base Rate", 0) or 0)))
+          e_fuel = ef2.number_input("Fuel Extra", min_value=0, step=5000, value=int(float(tr.get("Fuel Extra", 0) or 0)))
+          e_emp = ef3.number_input("Empty", min_value=0, step=5000, value=int(float(tr.get("Empty", 0) or 0)))
+          e_emp_n = ef4.number_input("Empty Night", min_value=0, step=5000, value=int(float(tr.get("Empty Night", 0) or 0)))
+          e_night = ef5.number_input("Night Over", min_value=0, step=5000, value=int(float(tr.get("Night Over", 0) or 0)))
+          e_day = ef6.number_input("Day Over", min_value=0, step=5000, value=int(float(tr.get("Day Over", 0) or 0)))
+
+          eb1, eb2 = st.columns([1, 3])
+          e_comm = eb1.number_input("Driver Comm.", min_value=0, step=5000, value=int(float(tr.get("Driver Comm.", 0) or 0)))
+          e_rem = eb2.text_input("Remark", value=safe_str(tr.get("Remark")))
+
+          render_html('<div class="btn-royal-marker"></div>')
+          if st.form_submit_button("🔄 Update Trip", use_container_width=True):
+            updated_t = t_log_df.copy()
+            updated_t.at[sel_t_idx, "Date"] = e_date
+            updated_t.at[sel_t_idx, "Status"] = e_status
+            updated_t.at[sel_t_idx, "Route (Warehouse)"] = e_route
+            updated_t.at[sel_t_idx, "Base Rate"] = float(e_base)
+            updated_t.at[sel_t_idx, "Fuel Extra"] = float(e_fuel)
+            updated_t.at[sel_t_idx, "Empty"] = float(e_emp)
+            updated_t.at[sel_t_idx, "Empty Night"] = float(e_emp_n)
+            updated_t.at[sel_t_idx, "Night Over"] = float(e_night)
+            updated_t.at[sel_t_idx, "Day Over"] = float(e_day)
+            updated_t.at[sel_t_idx, "Diesel"] = float(e_diesel)
+            updated_t.at[sel_t_idx, "Driver Comm."] = float(e_comm)
+            updated_t.at[sel_t_idx, "Remark"] = e_rem
+            save_trips_for_vehicle_month(month_year, selected_vehicle, driver_input, updated_t, actor=current_user)
+            st.toast(f"ခရီးစဉ် #{sel_t_idx+1} ကို Update လုပ်ပြီးပါပြီ!")
+            st.rerun()
+
+    else:
+      if t_log_df.empty:
+        st.info("ဖျက်ရန် ခရီးစဉ်မှတ်တမ်း မရှိသေးပါ။")
+      else:
+        t_labels = [
+            f"#{i+1} | {r['Date'].strftime('%d-%m-%Y') if hasattr(r['Date'], 'strftime') else r['Date']} | {safe_str(r['Route (Warehouse)'], '-')} | Base: {float(r['Base Rate']):,.0f}"
+            for i, r in t_log_df.iterrows()
+        ]
+        sel_t_del = st.selectbox(
+            "ဖျက်လိုသော ခရီးစဉ်ကို ရွေးပါ",
+            options=range(len(t_labels)),
+            format_func=lambda i: t_labels[i],
+            key=f"sel_t_del_{selected_vehicle}_{month_year}",
+        )
+        confirm_t_del = st.checkbox(
+            f"⚠️ ခရီးစဉ် #{sel_t_del+1} ကို အပြီးအပိုင် ဖျက်ရန် သေချာပါသည်",
+            key="chk_t_del_confirm",
+        )
+        with st.form("form_del_trip"):
+          render_html('<div class="btn-danger-marker"></div>')
+          if st.form_submit_button("🗑️ Confirm Delete Trip", use_container_width=True):
+            if not confirm_t_del:
+              st.warning("ကျေးဇူးပြု၍ အတည်ပြု အမှန်ခြစ်ကို အရင်ခြစ်ပေးပါ။")
+            else:
+              updated_t = t_log_df.drop(index=sel_t_del).reset_index(drop=True)
+              save_trips_for_vehicle_month(month_year, selected_vehicle, driver_input, updated_t, actor=current_user)
+              st.toast(f"ခရီးစဉ် #{sel_t_del+1} ကို ဖျက်ပြီးပါပြီ!")
+              st.rerun()
+
+  # ---------------------------------------------------------
+  # 2. MAINTENANCE & VOUCHERS + MONTHLY STATEMENT
+  # ---------------------------------------------------------
+  e_calc = filter_entry_expenses(db_exp_raw)
+  e_cnt_tot = len(e_calc)
+  e_amt_tot = float(e_calc["Amount"].sum()) if not e_calc.empty else 0.0
+  tot_drv = t_comm_tot + b_sal_in - d_ded_in
+  own_net = t_net_tot - tot_drv - e_amt_tot
+
+  exp_rows_html = ""
+  if e_calc.empty:
+    exp_rows_html = (
+        '<tr><td colspan="6" class="center" style="padding:16px; color:#64748B;">'
+        "ကားပြင်စရိတ် မှတ်တမ်း မရှိသေးပါ။</td></tr>"
+    )
+  else:
+    for idx, r in e_calc.iterrows():
+      dt_val = r.get("Date")
+      dt_str = dt_val.strftime("%d-%m-%Y") if hasattr(dt_val, "strftime") else str(dt_val or "")
+      amt = float(r.get("Amount", 0) or 0)
+      exp_rows_html += (
+          f"<tr>"
+          f'<td class="center">{idx + 1}</td>'
+          f'<td class="center">{esc_html(dt_str)}</td>'
+          f'<td class="center"><span class="maint-pill">{esc_html(r.get("Category"))}</span></td>'
+          f'<td class="left">{esc_html(r.get("Description") or "-")}</td>'
+          f'<td class="center">{esc_html(r.get("Voucher No.") or "-")}</td>'
+          f'<td class="col-red">{fmt_neg_acc(amt)}</td>'
+          f"</tr>"
+      )
 
   col_exp, col_fin = st.columns([1.45, 1])
   with col_exp:
     with st.container(border=True):
       render_html(
           """
-            <div class="section-header">
-                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#D97706" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>
-                </svg>
-                ကားပြင်စရိတ်နှင့် ဘောက်ချာများ (Maintenance & Vouchers)
-            </div>
-            """
+          <div class="section-header">
+              <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#D97706" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>
+              </svg>
+              ကားပြင်စရိတ်နှင့် ဘောက်ချာများ (Maintenance & Vouchers)
+          </div>
+          """
       )
-      db_exp = db_exp_raw.copy()
-      if db_exp.empty:
-        db_exp = pd.DataFrame([{
-            "Date": date.today(),
-            "Category": "Repair/Service",
-            "Description": "",
-            "Voucher No.": "",
-            "Amount": 0.0,
-        }])
-      db_exp_view = db_exp.copy()
-      db_exp_view.insert(0, "Sr. No.", range(1, len(db_exp_view) + 1))
-
-      edited_e_raw = st.data_editor(
-          db_exp_view,
-          num_rows="dynamic",
-          use_container_width=True,
-          hide_index=True,
-          column_config={
-              "Sr. No.": st.column_config.NumberColumn(
-                  "Sr. No.", disabled=True, width="small"
-              ),
-              "Date": st.column_config.DateColumn("Date", format="DD-MM-YYYY"),
-              "Category": st.column_config.SelectboxColumn(
-                  "Category",
-                  options=[
-                      "Repair/Service",
-                      "Spare Parts/Tyre",
-                      "YCDC/Gate Fee",
-                      "Other Expense",
-                  ],
-              ),
-              "Description": st.column_config.TextColumn("Description"),
-              "Voucher No.": st.column_config.TextColumn("Voucher No."),
-              "Amount": st.column_config.NumberColumn(
-                  "Amount (MMK)", min_value=0, step=1000, format="localized"
-              ),
-          },
-          key=exp_ed_key,
-      )
-      edited_e = edited_e_raw.drop(columns=["Sr. No."], errors="ignore")
-
-      e_calc = filter_entry_expenses(edited_e)
-      e_cnt_tot = len(e_calc)
-      e_amt_tot = float(e_calc["Amount"].sum()) if not e_calc.empty else 0.0
-
       render_html(
           f"""
-          <div class="acc-total-wrap">
-              <table class="acc-total-table">
-                  <tr>
-                      <td class="acc-lbl" style="text-align:center; width:110px;">{e_cnt_tot} Vouchers</td>
-                      <td class="acc-lbl" style="text-align:right;">TOTAL MAINTENANCE &amp; OTHER EXPENSES (MMK)</td>
-                      <td class="acc-expense" style="background:#FEF2F2; width:160px;">({e_amt_tot:,.0f}) MMK</td>
-                  </tr>
+          <div class="exec-table-wrap" style="margin-bottom:12px;">
+              <table class="exec-table">
+                  <thead>
+                      <tr>
+                          <th class="center">No.</th>
+                          <th class="center">Date</th>
+                          <th class="center">Category</th>
+                          <th class="left">Description</th>
+                          <th class="center">Voucher No.</th>
+                          <th>Amount (MMK)</th>
+                      </tr>
+                  </thead>
+                  <tbody>
+                      {exp_rows_html}
+                  </tbody>
+                  <tfoot>
+                      <tr>
+                          <td class="center">{e_cnt_tot}</td>
+                          <td colspan="4" class="left">TOTAL MAINTENANCE &amp; OTHER EXPENSES (MMK)</td>
+                          <td class="col-red">{fmt_neg_acc(e_amt_tot)}</td>
+                      </tr>
+                  </tfoot>
               </table>
           </div>
           """
       )
 
-  data_changed = False
-  if not dfs_are_equal(edited_t, db_trips):
-    save_trips_for_vehicle_month(
-        month_year, selected_vehicle, driver_input, edited_t, actor=current_user
-    )
-    st.session_state.pop(trips_ed_key, None)
-    data_changed = True
-  if not dfs_are_equal(edited_e, db_exp):
-    save_expenses_for_vehicle_month(
-        month_year, selected_vehicle, edited_e, actor=current_user
-    )
-    st.session_state.pop(exp_ed_key, None)
-    data_changed = True
-  if (
-      owner_input != sal_setting["Owner Name"]
-      or driver_input != sal_setting["Driver Name"]
-      or int(b_sal_in) != int(sal_setting["Basic Salary"])
-      or int(d_ded_in) != int(sal_setting["Deductions"])
-  ):
-    save_salary_setting(
-        month_year,
-        selected_vehicle,
-        driver_input,
-        owner_input,
-        b_sal_in,
-        d_ded_in,
-    )
-    data_changed = True
+      # --- EXPENSE CRUD CONTROL PANEL ---
+      cat_list = ["Repair/Service", "Spare Parts/Tyre", "YCDC/Gate Fee", "Other Expense"]
+      exp_action = st.radio(
+          "Expense Action",
+          options=["➕ Add Expense", "✏️ Edit Expense", "🗑️ Delete Expense"],
+          horizontal=True,
+          key=f"exp_crud_mode_{selected_vehicle}_{month_year}",
+          label_visibility="collapsed",
+      )
 
-  if data_changed:
-    st.rerun()
+      if exp_action == "➕ Add Expense":
+        ep_opts = ["Custom Expense (ကိုယ်တိုင်ရိုက်ထည့်ရန်)"] + exp_presets_df["Preset Name"].tolist()
+        sel_ep = st.selectbox("Select Expense Preset", options=ep_opts, key="add_e_preset")
+        p_cat, p_desc, p_amt = "Repair/Service", "", 0
+        if sel_ep != "Custom Expense (ကိုယ်တိုင်ရိုက်ထည့်ရန်)":
+          em = exp_presets_df[exp_presets_df["Preset Name"] == sel_ep].iloc[0]
+          p_cat, p_desc, p_amt = str(em["Category"]), str(em["Description"]), int(em["Default Amount"])
+        c_idx = cat_list.index(p_cat) if p_cat in cat_list else 0
 
-  tot_drv = t_comm_tot + b_sal_in - d_ded_in
-  tot_mnt = float(filter_entry_expenses(edited_e)["Amount"].sum())
-  own_net = t_net_tot - tot_drv - tot_mnt
+        with st.form("quick_expense_form", clear_on_submit=True):
+          ec1, ec2, ec3 = st.columns([1, 1.2, 2])
+          e_date = ec1.date_input("Date", value=date.today())
+          e_cat = ec2.selectbox("Category", options=cat_list, index=c_idx)
+          e_desc = ec3.text_input("Description", value=p_desc)
+          eb1, eb2 = st.columns([1, 1])
+          e_vouch = eb1.text_input("Voucher No.", placeholder="ဥပမာ - V-001")
+          e_amt = eb2.number_input("Amount (MMK)", min_value=0, step=1000, value=p_amt)
+
+          render_html('<div class="btn-emerald-marker"></div>')
+          if st.form_submit_button("💾 Save New Expense", use_container_width=True):
+            insert_single_expense(
+                month_year,
+                selected_vehicle,
+                {
+                    "Date": e_date,
+                    "Category": e_cat,
+                    "Description": e_desc,
+                    "Voucher No.": e_vouch,
+                    "Amount": e_amt,
+                },
+                actor=current_user,
+            )
+            st.toast("ကားပြင်စရိတ်အသစ်ကို သိမ်းဆည်းပြီးပါပြီ!")
+            st.rerun()
+
+      elif exp_action == "✏️ Edit Expense":
+        if e_calc.empty:
+          st.info("ပြင်ဆင်ရန် ကားပြင်စရိတ် မှတ်တမ်း မရှိသေးပါ။")
+        else:
+          e_labels = [
+              f"#{i+1} | {r['Date'].strftime('%d-%m-%Y') if hasattr(r['Date'], 'strftime') else r['Date']} | {safe_str(r['Description'], '-')} | {float(r['Amount']):,.0f}"
+              for i, r in e_calc.iterrows()
+          ]
+          sel_e_idx = st.selectbox(
+              "ပြင်ဆင်လိုသော ဘောက်ချာကို ရွေးပါ",
+              options=range(len(e_labels)),
+              format_func=lambda i: e_labels[i],
+              key=f"sel_e_edit_{selected_vehicle}_{month_year}",
+          )
+          er = e_calc.iloc[sel_e_idx]
+          cur_cat = safe_str(er.get("Category"), "Repair/Service")
+          c_idx = cat_list.index(cur_cat) if cur_cat in cat_list else 0
+
+          with st.form("form_edit_expense"):
+            ec1, ec2, ec3 = st.columns([1, 1.2, 2])
+            ed_date = ec1.date_input("Date", value=er.get("Date") or date.today())
+            ed_cat = ec2.selectbox("Category", options=cat_list, index=c_idx)
+            ed_desc = ec3.text_input("Description", value=safe_str(er.get("Description")))
+            eb1, eb2 = st.columns([1, 1])
+            ed_vouch = eb1.text_input("Voucher No.", value=safe_str(er.get("Voucher No.")))
+            ed_amt = eb2.number_input("Amount (MMK)", min_value=0, step=1000, value=int(float(er.get("Amount", 0) or 0)))
+
+            render_html('<div class="btn-royal-marker"></div>')
+            if st.form_submit_button("🔄 Update Expense", use_container_width=True):
+              updated_e = e_calc.copy()
+              updated_e.at[sel_e_idx, "Date"] = ed_date
+              updated_e.at[sel_e_idx, "Category"] = ed_cat
+              updated_e.at[sel_e_idx, "Description"] = ed_desc
+              updated_e.at[sel_e_idx, "Voucher No."] = ed_vouch
+              updated_e.at[sel_e_idx, "Amount"] = float(ed_amt)
+              save_expenses_for_vehicle_month(month_year, selected_vehicle, updated_e, actor=current_user)
+              st.toast(f"ဘောက်ချာ #{sel_e_idx+1} ကို Update လုပ်ပြီးပါပြီ!")
+              st.rerun()
+
+      else:
+        if e_calc.empty:
+          st.info("ဖျက်ရန် ကားပြင်စရိတ် မှတ်တမ်း မရှိသေးပါ။")
+        else:
+          e_labels = [
+              f"#{i+1} | {r['Date'].strftime('%d-%m-%Y') if hasattr(r['Date'], 'strftime') else r['Date']} | {safe_str(r['Description'], '-')} | {float(r['Amount']):,.0f}"
+              for i, r in e_calc.iterrows()
+          ]
+          sel_e_del = st.selectbox(
+              "ဖျက်လိုသော ဘောက်ချာကို ရွေးပါ",
+              options=range(len(e_labels)),
+              format_func=lambda i: e_labels[i],
+              key=f"sel_e_del_{selected_vehicle}_{month_year}",
+          )
+          confirm_e_del = st.checkbox(
+              f"⚠️ ဘောက်ချာ #{sel_e_del+1} ကို ဖျက်ရန် သေချာပါသည်",
+              key="chk_e_del_confirm",
+          )
+          with st.form("form_del_expense"):
+            render_html('<div class="btn-danger-marker"></div>')
+            if st.form_submit_button("🗑️ Confirm Delete Expense", use_container_width=True):
+              if not confirm_e_del:
+                st.warning("ကျေးဇူးပြု၍ အတည်ပြု အမှန်ခြစ်ကို အရင်ခြစ်ပေးပါ။")
+              else:
+                updated_e = e_calc.drop(index=sel_e_del).reset_index(drop=True)
+                save_expenses_for_vehicle_month(month_year, selected_vehicle, updated_e, actor=current_user)
+                st.toast(f"ဘောက်ချာ #{sel_e_del+1} ကို ဖျက်ပြီးပါပြီ!")
+                st.rerun()
 
   with col_fin:
     render_html(
@@ -4759,7 +4797,7 @@ elif nav_page == "Daily Operations":
                 </tr>
                 <tr style="border-bottom:1px solid #E2E8F0;">
                     <td style="padding:7px 0; color:#475569;">5. (-) Maintenance & Vouchers</td>
-                    <td style="padding:7px 0; text-align:right; color:#DC2626;">({tot_mnt:,.0f}) MMK</td>
+                    <td style="padding:7px 0; text-align:right; color:#DC2626;">({e_amt_tot:,.0f}) MMK</td>
                 </tr>
                 <tr style="background:#ECFDF5;">
                     <td style="padding:11px 6px; font-weight:800; color:#15803D; font-size:0.98rem;">OWNER NET BALANCE</td>
