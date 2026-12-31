@@ -1019,16 +1019,17 @@ def check_authentication():
     )
     p_in = st.text_input("Password", type="password", placeholder="••••••••")
     if st.form_submit_button(
-        "Sign In", use_container_width=True
-    ):
-      if u_in in users_dict and verify_password(p_in, users_dict[u_in]):
-        st.session_state["authenticated_user"] = u_in
-        st.session_state["nav_page"] = (
-            "Executive Dashboard" if u_in == "admin" else "Daily Operations"
-        )
-        st.rerun()
-      else:
-        st.error("Username သို့မဟုတ် Password မှားယွင်းနေပါသည်။")
+            "Sign In", use_container_width=True
+        ):
+            with st.spinner("အကောင့်ဝင်နေပါသည်..."):
+                if u_in in users_dict and verify_password(p_in, users_dict[u_in]):
+                    st.session_state["authenticated_user"] = u_in
+                    st.session_state["nav_page"] = (
+                        "Executive Dashboard" if u_in == "admin" else "Daily Operations"
+                    )
+                    st.rerun()
+                else:
+                    st.error("Username သို့မဟုတ် Password မှားယွင်းနေပါသည်။")
   return False
 
 
