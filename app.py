@@ -4483,19 +4483,7 @@ elif nav_page == "Daily Operations":
             </table>
         </div>
         """
-    )
-    with bc4:
-      render_html(
-          f"""
-          <div class="log-sum-card" style="background:#ECFDF5; border-color:#A7F3D0;">
-              <div class="log-sum-icon" style="background:#DCFCE7; color:#15803D;">$</div>
-              <div>
-                  <div class="log-sum-lbl">Net Op Balance</div>
-                  <div class="log-sum-val" style="color:#15803D;">{t_net_tot:,.0f} MMK</div>
-              </div>
-          </div>
-          """
-      )
+    )           
 
   db_trips = db_trips_raw.copy()
   if db_trips.empty:
