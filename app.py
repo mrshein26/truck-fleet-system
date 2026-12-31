@@ -4485,43 +4485,6 @@ elif nav_page == "Daily Operations":
         """
     )
 
-    bc1, bc2, bc3, bc4 = st.columns(4)
-    with bc1:
-      render_html(
-          f"""
-          <div class="log-sum-card" style="background:#F8FAFC;">
-              <div class="log-sum-icon" style="background:#E2E8F0; color:#334155;">#</div>
-              <div>
-                  <div class="log-sum-lbl">Total Trips</div>
-                  <div class="log-sum-val" style="color:#0F172A;">{t_cnt_tot} Trips</div>
-              </div>
-          </div>
-          """
-      )
-    with bc2:
-      render_html(
-          f"""
-          <div class="log-sum-card" style="background:#EFF6FF; border-color:#BFDBFE;">
-              <div class="log-sum-icon" style="background:#DBEAFE; color:#1D4ED8;">$</div>
-              <div>
-                  <div class="log-sum-lbl">Gross Income</div>
-                  <div class="log-sum-val" style="color:#1D4ED8;">{t_gross_tot:,.0f} MMK</div>
-              </div>
-          </div>
-          """
-      )
-    with bc3:
-      render_html(
-          f"""
-          <div class="log-sum-card" style="background:#FEF2F2; border-color:#FECACA;">
-              <div class="log-sum-icon" style="background:#FEE2E2; color:#DC2626;">⛽</div>
-              <div>
-                  <div class="log-sum-lbl">Diesel Cost</div>
-                  <div class="log-sum-val" style="color:#DC2626;">({t_dsl_tot:,.0f}) MMK</div>
-              </div>
-          </div>
-          """
-      )
     with bc4:
       render_html(
           f"""
