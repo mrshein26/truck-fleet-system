@@ -918,12 +918,11 @@ def check_authentication():
   if st.session_state["authenticated_user"]:
     return True
 
-  default_users = {
-      "admin": hash_password("AdminPass@2026"),
-      "user01": hash_password("User01@2026"),
-      "user02": hash_password("User02@2026"),
-  }
-  users_dict = dict(st.secrets.get("users", default_users))
+  if "users" in st.secrets:
+        users_dict = dict(st.secrets["users"])
+  else:
+        users_dict = {}
+        st.error("Secrets ထဲတွင် [users] သတ်မှတ်ထားခြင်း မရှိသေးပါ။")
 
   render_html(
       """
