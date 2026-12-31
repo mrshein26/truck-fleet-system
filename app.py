@@ -4484,7 +4484,6 @@ elif nav_page == "Daily Operations":
         </div>
         """
     )
-
     with bc4:
       render_html(
           f"""
