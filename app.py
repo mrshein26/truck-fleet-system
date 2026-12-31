@@ -1644,7 +1644,7 @@ def insert_single_expense(m_yr, veh, exp_dict, actor="system"):
   load_expenses_df.clear()
 
 
-@st.cache_data(ttl=60, show_spinner=False)
+@st.cache_data(ttl=30, show_spinner="ခရီးစဉ်စာရင်းများ ရယူနေပါသည်...")
 def load_trips_df(m_yr=None, veh=None):
   conn = get_conn()
   try:
@@ -1811,7 +1811,7 @@ def save_trips_for_vehicle_month(
   load_trips_df.clear()
 
 
-@st.cache_data(ttl=60, show_spinner=False)
+@st.cache_data(ttl=60, show_spinner="ကားပြင်စရိတ်များ ရယူနေပါသည်...")
 def load_expenses_df(m_yr=None, veh=None):
   conn = get_conn()
   try:
