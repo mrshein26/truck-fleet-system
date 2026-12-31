@@ -1013,13 +1013,13 @@ def check_authentication():
     )
 
     u_in = (
-        st.text_input("Username", placeholder="admin / user01 / user02")
+        st.text_input("Username", placeholder="Enter username")
         .strip()
         .lower()
     )
     p_in = st.text_input("Password", type="password", placeholder="••••••••")
     if st.form_submit_button(
-        "Sign In to Genius Truck Portal", use_container_width=True
+        "Sign In", use_container_width=True
     ):
       if u_in in users_dict and verify_password(p_in, users_dict[u_in]):
         st.session_state["authenticated_user"] = u_in
