@@ -4772,7 +4772,7 @@ elif nav_page == "Daily Operations":
 
 
 # =========================================================
-# PAGE 3: FLEET & RATE MASTER
+# PAGE 3: FLEET & RATE MASTER (Standard Table + CRUD Buttons)
 # =========================================================
 elif nav_page == "Fleet & Rate Master" and is_admin:
   render_html(
@@ -4803,36 +4803,30 @@ elif nav_page == "Fleet & Rate Master" and is_admin:
   with mk1:
     render_html(
         f"""
-        <div class="kpi-card" style="display:flex; align-items:center; justify-content:space-between; padding:16px 20px;">
-            <div>
-                <div class="kpi-title" style="margin-bottom:4px;">Registered Vehicles</div>
-                <div class="kpi-value" style="font-size:1.45rem;">{len(vehicles_df)} Vehicles</div>
-                <div class="kpi-sub" style="color:#64748B; margin-top:3px;">Active in Fleet</div>
-            </div>
+        <div class="kpi-card" style="padding:16px 20px;">
+            <div class="kpi-title" style="margin-bottom:4px;">Registered Vehicles</div>
+            <div class="kpi-value" style="font-size:1.45rem;">{len(vehicles_df)} Vehicles</div>
+            <div class="kpi-sub" style="color:#64748B; margin-top:3px;">Active in Fleet</div>
         </div>
         """
     )
   with mk2:
     render_html(
         f"""
-        <div class="kpi-card" style="display:flex; align-items:center; justify-content:space-between; padding:16px 20px;">
-            <div>
-                <div class="kpi-title" style="margin-bottom:4px;">Active Route Rates</div>
-                <div class="kpi-value" style="font-size:1.45rem;">{len(routes_df)} Routes</div>
-                <div class="kpi-sub" style="color:#64748B; margin-top:3px;">Warehouse presets</div>
-            </div>
+        <div class="kpi-card" style="padding:16px 20px;">
+            <div class="kpi-title" style="margin-bottom:4px;">Active Route Rates</div>
+            <div class="kpi-value" style="font-size:1.45rem;">{len(routes_df)} Routes</div>
+            <div class="kpi-sub" style="color:#64748B; margin-top:3px;">Warehouse presets</div>
         </div>
         """
     )
   with mk3:
     render_html(
         f"""
-        <div class="kpi-card" style="display:flex; align-items:center; justify-content:space-between; padding:16px 20px;">
-            <div>
-                <div class="kpi-title" style="margin-bottom:4px;">Expense Presets</div>
-                <div class="kpi-value" style="font-size:1.45rem;">{len(exp_presets_df)} Presets</div>
-                <div class="kpi-sub" style="color:#64748B; margin-top:3px;">Standard maintenance</div>
-            </div>
+        <div class="kpi-card" style="padding:16px 20px;">
+            <div class="kpi-title" style="margin-bottom:4px;">Expense Presets</div>
+            <div class="kpi-value" style="font-size:1.45rem;">{len(exp_presets_df)} Presets</div>
+            <div class="kpi-sub" style="color:#64748B; margin-top:3px;">Standard maintenance</div>
         </div>
         """
     )
@@ -4843,128 +4837,447 @@ elif nav_page == "Fleet & Rate Master" and is_admin:
       f"Expense Presets ({len(exp_presets_df)})",
   ])
 
+  # ---------------------------------------------------------
+  # TAB 1: VEHICLES & SALARY
+  # ---------------------------------------------------------
   with tab_veh:
-    with st.container(border=True):
-      veh_view = vehicles_df.copy()
-      veh_view.insert(0, "Sr. No.", range(1, len(veh_view) + 1))
-      edited_v_raw = st.data_editor(
-          veh_view,
-          num_rows="dynamic",
-          use_container_width=True,
-          hide_index=True,
-          column_config={
-              "Sr. No.": st.column_config.NumberColumn(
-                  "Sr. No.", disabled=True, width="small"
-              ),
-              "Vehicle No.": st.column_config.TextColumn(
-                  "Vehicle No.", required=True
-              ),
-              "Vehicle Type": st.column_config.TextColumn("Vehicle Type"),
-              "Owner Name": st.column_config.TextColumn("Owner Name"),
-              "Default Driver": st.column_config.TextColumn("Default Driver"),
-              "Basic Salary": st.column_config.NumberColumn(
-                  "Basic Salary (MMK)",
-                  min_value=0,
-                  step=10000,
-                  format="localized",
-              ),
-          },
-          key="master_veh_editor",
+    v_rows_html = ""
+    total_basic_sal = 0
+    if vehicles_df.empty:
+      v_rows_html = (
+          '<tr><td colspan="6" class="center" style="padding:16px; color:#64748B;">'
+          "ယာဉ်စာရင်း မရှိသေးပါ။</td></tr>"
       )
-      edited_v_master = edited_v_raw.drop(columns=["Sr. No."], errors="ignore")
-      if not dfs_are_equal(edited_v_master, vehicles_df):
-        save_vehicles_df(edited_v_master, active_month_year=month_year)
-        st.session_state.pop("master_veh_editor", None)
-        st.toast("ယာဉ်စာရင်းနှင့် လစာနှုန်းထား ချက်ချင်း Updated ဖြစ်ပါပြီ!")
-        st.rerun()
+    else:
+      for idx, r in vehicles_df.iterrows():
+        sal_val = int(r.get("Basic Salary", 0) or 0)
+        total_basic_sal += sal_val
+        v_rows_html += (
+            f"<tr>"
+            f'<td class="center">{idx + 1}</td>'
+            f'<td class="left" style="font-weight:700;">{esc_html(r.get("Vehicle No."))}</td>'
+            f'<td class="left">{esc_html(r.get("Vehicle Type") or "-")}</td>'
+            f'<td class="left">{esc_html(r.get("Owner Name") or "-")}</td>'
+            f'<td class="left">{esc_html(r.get("Default Driver") or "-")}</td>'
+            f'<td class="col-blue">{sal_val:,.0f}</td>'
+            f"</tr>"
+        )
 
+    render_html(
+        f"""
+        <div class="exec-table-wrap" style="margin-bottom:14px;">
+            <table class="exec-table">
+                <thead>
+                    <tr>
+                        <th class="center" style="width:60px;">Sr. No.</th>
+                        <th class="left">Vehicle No.</th>
+                        <th class="left">Vehicle Type</th>
+                        <th class="left">Owner Name</th>
+                        <th class="left">Default Driver</th>
+                        <th>Basic Salary (MMK)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {v_rows_html}
+                </tbody>
+                <tfoot>
+                    <tr>
+                        <td colspan="5" class="left">Total Vehicles: {len(vehicles_df)}</td>
+                        <td class="col-blue">{total_basic_sal:,.0f}</td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+        """
+    )
+
+    with st.container(border=True):
+      v_action = st.radio(
+          "Action",
+          options=["➕ Add New Vehicle", "✏️ Edit / Update Salary", "🗑️ Delete Vehicle"],
+          horizontal=True,
+          key="veh_crud_action",
+          label_visibility="collapsed",
+      )
+
+      if v_action == "➕ Add New Vehicle":
+        with st.form("form_add_vehicle", clear_on_submit=True):
+          c1, c2, c3 = st.columns(3)
+          new_vno = c1.text_input("Vehicle No. *", placeholder="ဥပမာ - 7E-1234").strip()
+          new_vtype = c2.text_input("Vehicle Type", value="Container Truck")
+          new_owner = c3.text_input("Owner Name", value="KO YE")
+          c4, c5 = st.columns(2)
+          new_drv = c4.text_input("Default Driver", placeholder="ယာဉ်မောင်းအမည်")
+          new_sal = c5.number_input("Basic Salary (MMK)", min_value=0, value=200000, step=10000)
+
+          render_html('<div class="btn-emerald-marker"></div>')
+          if st.form_submit_button("💾 Save New Vehicle", use_container_width=True):
+            if not new_vno:
+              st.error("Vehicle No. ထည့်သွင်းပေးပါ။")
+            elif new_vno in vehicles_df["Vehicle No."].values:
+              st.warning(f"{new_vno} သည် စာရင်းထဲတွင် ရှိပြီးသားဖြစ်ပါသည်။ Edit ကို အသုံးပြုပါ။")
+            else:
+              new_row = pd.DataFrame([{
+                  "Vehicle No.": new_vno,
+                  "Vehicle Type": new_vtype,
+                  "Owner Name": new_owner,
+                  "Default Driver": new_drv,
+                  "Basic Salary": int(new_sal),
+              }])
+              updated_df = pd.concat([vehicles_df, new_row], ignore_index=True)
+              save_vehicles_df(updated_df, active_month_year=month_year)
+              st.toast(f"{new_vno} ကို အောင်မြင်စွာ ထည့်သွင်းပြီးပါပြီ!")
+              st.rerun()
+
+      elif v_action == "✏️ Edit / Update Salary":
+        if vehicles_df.empty:
+          st.info("ပြင်ဆင်ရန် ယာဉ်စာရင်း မရှိသေးပါ။")
+        else:
+          sel_v_edit = st.selectbox(
+              "ပြင်ဆင်လိုသော ယာဉ်ကို ရွေးပါ (Select Vehicle)",
+              options=vehicles_df["Vehicle No."].tolist(),
+              key="sel_v_edit_box",
+          )
+          vr = vehicles_df[vehicles_df["Vehicle No."] == sel_v_edit].iloc[0]
+          with st.form("form_edit_vehicle"):
+            c1, c2, c3 = st.columns(3)
+            c1.text_input("Vehicle No.", value=sel_v_edit, disabled=True)
+            ed_vtype = c2.text_input("Vehicle Type", value=safe_str(vr.get("Vehicle Type")))
+            ed_owner = c3.text_input("Owner Name", value=safe_str(vr.get("Owner Name")))
+            c4, c5 = st.columns(2)
+            ed_drv = c4.text_input("Default Driver", value=safe_str(vr.get("Default Driver")))
+            ed_sal = c5.number_input(
+                "Basic Salary (MMK)",
+                min_value=0,
+                value=int(vr.get("Basic Salary", 200000) or 0),
+                step=10000,
+            )
+
+            render_html('<div class="btn-royal-marker"></div>')
+            if st.form_submit_button(
+                f"🔄 Update Vehicle & Sync ({month_year})", use_container_width=True
+            ):
+              updated_df = vehicles_df.copy()
+              mask = updated_df["Vehicle No."] == sel_v_edit
+              updated_df.loc[mask, "Vehicle Type"] = ed_vtype
+              updated_df.loc[mask, "Owner Name"] = ed_owner
+              updated_df.loc[mask, "Default Driver"] = ed_drv
+              updated_df.loc[mask, "Basic Salary"] = int(ed_sal)
+              save_vehicles_df(updated_df, active_month_year=month_year)
+              st.toast(f"{sel_v_edit} အချက်အလက်နှင့် လစာကို Update လုပ်ပြီးပါပြီ!")
+              st.rerun()
+
+      else:
+        if vehicles_df.empty:
+          st.info("ဖျက်ရန် ယာဉ်စာရင်း မရှိသေးပါ။")
+        else:
+          sel_v_del = st.selectbox(
+              "ဖျက်လိုသော ယာဉ်ကို ရွေးပါ (Select Vehicle to Delete)",
+              options=vehicles_df["Vehicle No."].tolist(),
+              key="sel_v_del_box",
+          )
+          confirm_v_del = st.checkbox(
+              f"⚠️ {sel_v_del} ကို Master စာရင်းမှ ဖျက်ရန် သေချာပါသည်",
+              key="chk_v_del_confirm",
+          )
+          with st.form("form_del_vehicle"):
+            render_html('<div class="btn-danger-marker"></div>')
+            if st.form_submit_button("🗑️ Confirm Delete Vehicle", use_container_width=True):
+              if not confirm_v_del:
+                st.warning("ကျေးဇူးပြု၍ အပေါ်က အတည်ပြု အမှန်ခြစ်ကို အရင်ခြစ်ပေးပါ။")
+              else:
+                updated_df = vehicles_df[vehicles_df["Vehicle No."] != sel_v_del].reset_index(drop=True)
+                save_vehicles_df(updated_df)
+                st.toast(f"{sel_v_del} ကို ဖျက်ပြီးပါပြီ!")
+                st.rerun()
+
+  # ---------------------------------------------------------
+  # TAB 2: WAREHOUSE ROUTES
+  # ---------------------------------------------------------
   with tab_routes:
-    with st.container(border=True):
-      route_view = routes_df.copy()
-      route_view.insert(0, "Sr. No.", range(1, len(route_view) + 1))
-      edited_r_raw = st.data_editor(
-          route_view,
-          num_rows="dynamic",
-          use_container_width=True,
-          hide_index=True,
-          column_config={
-              "Sr. No.": st.column_config.NumberColumn(
-                  "Sr. No.", disabled=True, width="small"
-              ),
-              "Route Name": st.column_config.TextColumn(
-                  "Route Name", required=True
-              ),
-              "Base Rate": st.column_config.NumberColumn(
-                  "Base Rate (MMK)",
-                  min_value=0,
-                  step=5000,
-                  format="localized",
-              ),
-              "Fuel Extra": st.column_config.NumberColumn(
-                  "Fuel Extra (MMK)",
-                  min_value=0,
-                  step=5000,
-                  format="localized",
-              ),
-              "Driver Comm.": st.column_config.NumberColumn(
-                  "Driver Comm. (MMK)",
-                  min_value=0,
-                  step=1000,
-                  format="localized",
-              ),
-          },
-          key="master_route_editor",
+    rt_rows_html = ""
+    if routes_df.empty:
+      rt_rows_html = (
+          '<tr><td colspan="5" class="center" style="padding:16px; color:#64748B;">'
+          "လမ်းကြောင်းစာရင်း မရှိသေးပါ။</td></tr>"
       )
-      edited_r_master = edited_r_raw.drop(columns=["Sr. No."], errors="ignore")
-      if not dfs_are_equal(edited_r_master, routes_df):
-        save_routes_df(edited_r_master)
-        st.session_state.pop("master_route_editor", None)
-        st.toast("လမ်းကြောင်းနှုန်းထား ချက်ချင်း Updated ဖြစ်ပါပြီ!")
-        st.rerun()
+    else:
+      for idx, r in routes_df.iterrows():
+        rt_rows_html += (
+            f"<tr>"
+            f'<td class="center">{idx + 1}</td>'
+            f'<td class="left" style="font-weight:600;">{esc_html(r.get("Route Name"))}</td>'
+            f'<td class="col-blue">{float(r.get("Base Rate", 0) or 0):,.0f}</td>'
+            f'<td class="col-amber">{float(r.get("Fuel Extra", 0) or 0):,.0f}</td>'
+            f'<td class="col-green">{float(r.get("Driver Comm.", 0) or 0):,.0f}</td>'
+            f"</tr>"
+        )
 
-  with tab_exp:
+    render_html(
+        f"""
+        <div class="exec-table-wrap" style="margin-bottom:14px;">
+            <table class="exec-table">
+                <thead>
+                    <tr>
+                        <th class="center" style="width:60px;">Sr. No.</th>
+                        <th class="left">Route Name (Warehouse)</th>
+                        <th>Base Rate (MMK)</th>
+                        <th>Fuel Extra (MMK)</th>
+                        <th>Driver Comm. (MMK)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {rt_rows_html}
+                </tbody>
+                <tfoot>
+                    <tr>
+                        <td colspan="5" class="left">Total Active Routes: {len(routes_df)}</td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+        """
+    )
+
     with st.container(border=True):
-      ep_view = exp_presets_df.copy()
-      ep_view.insert(0, "Sr. No.", range(1, len(ep_view) + 1))
-      edited_ep_raw = st.data_editor(
-          ep_view,
-          num_rows="dynamic",
-          use_container_width=True,
-          hide_index=True,
-          column_config={
-              "Sr. No.": st.column_config.NumberColumn(
-                  "Sr. No.", disabled=True, width="small"
-              ),
-              "Preset Name": st.column_config.TextColumn(
-                  "Preset Name", required=True
-              ),
-              "Category": st.column_config.SelectboxColumn(
-                  "Category",
-                  options=[
-                      "Repair/Service",
-                      "Spare Parts/Tyre",
-                      "YCDC/Gate Fee",
-                      "Other Expense",
-                  ],
-              ),
-              "Description": st.column_config.TextColumn("Description"),
-              "Default Amount": st.column_config.NumberColumn(
-                  "Default Amount (MMK)",
-                  min_value=0,
-                  step=1000,
-                  format="localized",
-              ),
-          },
-          key="master_exp_preset_editor",
+      r_action = st.radio(
+          "Action",
+          options=["➕ Add New Route", "✏️ Edit / Update Rate", "🗑️ Delete Route"],
+          horizontal=True,
+          key="route_crud_action",
+          label_visibility="collapsed",
       )
-      edited_ep_master = edited_ep_raw.drop(
-          columns=["Sr. No."], errors="ignore"
+
+      if r_action == "➕ Add New Route":
+        with st.form("form_add_route", clear_on_submit=True):
+          new_rname = st.text_input(
+              "Route Name *", placeholder="ဥပမာ - Hlaing Tharyar -> Asia World Port"
+          ).strip()
+          c1, c2, c3 = st.columns(3)
+          new_base = c1.number_input("Base Rate (MMK)", min_value=0, step=5000, value=0)
+          new_fuel = c2.number_input("Fuel Extra (MMK)", min_value=0, step=5000, value=0)
+          new_comm = c3.number_input("Driver Comm. (MMK)", min_value=0, step=1000, value=0)
+
+          render_html('<div class="btn-emerald-marker"></div>')
+          if st.form_submit_button("💾 Save New Route", use_container_width=True):
+            if not new_rname:
+              st.error("Route Name ထည့်သွင်းပေးပါ။")
+            elif new_rname in routes_df["Route Name"].values:
+              st.warning("ဒီလမ်းကြောင်း ရှိပြီးသားဖြစ်ပါသည်။ Edit ကို အသုံးပြုပါ။")
+            else:
+              new_row = pd.DataFrame([{
+                  "Route Name": new_rname,
+                  "Base Rate": float(new_base),
+                  "Fuel Extra": float(new_fuel),
+                  "Driver Comm.": float(new_comm),
+              }])
+              updated_df = pd.concat([routes_df, new_row], ignore_index=True)
+              save_routes_df(updated_df)
+              st.toast("လမ်းကြောင်းအသစ်ကို ထည့်သွင်းပြီးပါပြီ!")
+              st.rerun()
+
+      elif r_action == "✏️ Edit / Update Rate":
+        if routes_df.empty:
+          st.info("ပြင်ဆင်ရန် လမ်းကြောင်း မရှိသေးပါ။")
+        else:
+          sel_r_edit = st.selectbox(
+              "ပြင်ဆင်လိုသော လမ်းကြောင်းကို ရွေးပါ",
+              options=routes_df["Route Name"].tolist(),
+              key="sel_r_edit_box",
+          )
+          rr = routes_df[routes_df["Route Name"] == sel_r_edit].iloc[0]
+          with st.form("form_edit_route"):
+            st.text_input("Route Name", value=sel_r_edit, disabled=True)
+            c1, c2, c3 = st.columns(3)
+            ed_base = c1.number_input(
+                "Base Rate (MMK)", min_value=0, step=5000, value=int(rr.get("Base Rate", 0) or 0)
+            )
+            ed_fuel = c2.number_input(
+                "Fuel Extra (MMK)", min_value=0, step=5000, value=int(rr.get("Fuel Extra", 0) or 0)
+            )
+            ed_comm = c3.number_input(
+                "Driver Comm. (MMK)", min_value=0, step=1000, value=int(rr.get("Driver Comm.", 0) or 0)
+            )
+
+            render_html('<div class="btn-royal-marker"></div>')
+            if st.form_submit_button("🔄 Update Route Rate", use_container_width=True):
+              updated_df = routes_df.copy()
+              mask = updated_df["Route Name"] == sel_r_edit
+              updated_df.loc[mask, "Base Rate"] = float(ed_base)
+              updated_df.loc[mask, "Fuel Extra"] = float(ed_fuel)
+              updated_df.loc[mask, "Driver Comm."] = float(ed_comm)
+              save_routes_df(updated_df)
+              st.toast("လမ်းကြောင်းနှုန်းထား Update လုပ်ပြီးပါပြီ!")
+              st.rerun()
+
+      else:
+        if routes_df.empty:
+          st.info("ဖျက်ရန် လမ်းကြောင်း မရှိသေးပါ။")
+        else:
+          sel_r_del = st.selectbox(
+              "ဖျက်လိုသော လမ်းကြောင်းကို ရွေးပါ",
+              options=routes_df["Route Name"].tolist(),
+              key="sel_r_del_box",
+          )
+          confirm_r_del = st.checkbox(
+              f"⚠️ {sel_r_del} ကို ဖျက်ရန် သေချာပါသည်",
+              key="chk_r_del_confirm",
+          )
+          with st.form("form_del_route"):
+            render_html('<div class="btn-danger-marker"></div>')
+            if st.form_submit_button("🗑️ Confirm Delete Route", use_container_width=True):
+              if not confirm_r_del:
+                st.warning("ကျေးဇူးပြု၍ အတည်ပြု အမှန်ခြစ်ကို အရင်ခြစ်ပေးပါ။")
+              else:
+                updated_df = routes_df[routes_df["Route Name"] != sel_r_del].reset_index(drop=True)
+                save_routes_df(updated_df)
+                st.toast("လမ်းကြောင်းကို ဖျက်ပြီးပါပြီ!")
+                st.rerun()
+
+  # ---------------------------------------------------------
+  # TAB 3: EXPENSE PRESETS
+  # ---------------------------------------------------------
+  with tab_exp:
+    ep_rows_html = ""
+    if exp_presets_df.empty:
+      ep_rows_html = (
+          '<tr><td colspan="5" class="center" style="padding:16px; color:#64748B;">'
+          "Expense Preset မရှိသေးပါ။</td></tr>"
       )
-      if not dfs_are_equal(edited_ep_master, exp_presets_df):
-        save_expense_presets_df(edited_ep_master)
-        st.session_state.pop("master_exp_preset_editor", None)
-        st.toast("ကားပြင်စရိတ် ပုံသေနှုန်းထား ချက်ချင်း Updated ဖြစ်ပါပြီ!")
-        st.rerun()
+    else:
+      for idx, r in exp_presets_df.iterrows():
+        ep_rows_html += (
+            f"<tr>"
+            f'<td class="center">{idx + 1}</td>'
+            f'<td class="left" style="font-weight:600;">{esc_html(r.get("Preset Name"))}</td>'
+            f'<td class="center"><span class="maint-pill">{esc_html(r.get("Category"))}</span></td>'
+            f'<td class="left">{esc_html(r.get("Description") or "-")}</td>'
+            f'<td class="col-amber">{float(r.get("Default Amount", 0) or 0):,.0f}</td>'
+            f"</tr>"
+        )
+
+    render_html(
+        f"""
+        <div class="exec-table-wrap" style="margin-bottom:14px;">
+            <table class="exec-table">
+                <thead>
+                    <tr>
+                        <th class="center" style="width:60px;">Sr. No.</th>
+                        <th class="left">Preset Name</th>
+                        <th class="center">Category</th>
+                        <th class="left">Description</th>
+                        <th>Default Amount (MMK)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {ep_rows_html}
+                </tbody>
+                <tfoot>
+                    <tr>
+                        <td colspan="5" class="left">Total Expense Presets: {len(exp_presets_df)}</td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+        """
+    )
+
+    cat_options = ["Repair/Service", "Spare Parts/Tyre", "YCDC/Gate Fee", "Other Expense"]
+    with st.container(border=True):
+      ep_action = st.radio(
+          "Action",
+          options=["➕ Add New Preset", "✏️ Edit / Update Preset", "🗑️ Delete Preset"],
+          horizontal=True,
+          key="ep_crud_action",
+          label_visibility="collapsed",
+      )
+
+      if ep_action == "➕ Add New Preset":
+        with st.form("form_add_ep", clear_on_submit=True):
+          c1, c2 = st.columns([2, 1])
+          new_ep_name = c1.text_input("Preset Name *", placeholder="ဥပမာ - Engine Oil Change").strip()
+          new_ep_cat = c2.selectbox("Category", options=cat_options)
+          c3, c4 = st.columns([2, 1])
+          new_ep_desc = c3.text_input("Description", placeholder="အသေးစိတ် ဖော်ပြချက်")
+          new_ep_amt = c4.number_input("Default Amount (MMK)", min_value=0, step=1000, value=0)
+
+          render_html('<div class="btn-emerald-marker"></div>')
+          if st.form_submit_button("💾 Save New Preset", use_container_width=True):
+            if not new_ep_name:
+              st.error("Preset Name ထည့်သွင်းပေးပါ။")
+            elif new_ep_name in exp_presets_df["Preset Name"].values:
+              st.warning("ဒီ Preset ရှိပြီးသားဖြစ်ပါသည်။ Edit ကို အသုံးပြုပါ။")
+            else:
+              new_row = pd.DataFrame([{
+                  "Preset Name": new_ep_name,
+                  "Category": new_ep_cat,
+                  "Description": new_ep_desc,
+                  "Default Amount": float(new_ep_amt),
+              }])
+              updated_df = pd.concat([exp_presets_df, new_row], ignore_index=True)
+              save_expense_presets_df(updated_df)
+              st.toast("Expense Preset အသစ် ထည့်သွင်းပြီးပါပြီ!")
+              st.rerun()
+
+      elif ep_action == "✏️ Edit / Update Preset":
+        if exp_presets_df.empty:
+          st.info("ပြင်ဆင်ရန် Preset မရှိသေးပါ။")
+        else:
+          sel_ep_edit = st.selectbox(
+              "ပြင်ဆင်လိုသော Preset ကို ရွေးပါ",
+              options=exp_presets_df["Preset Name"].tolist(),
+              key="sel_ep_edit_box",
+          )
+          epr = exp_presets_df[exp_presets_df["Preset Name"] == sel_ep_edit].iloc[0]
+          cur_cat = safe_str(epr.get("Category"), "Repair/Service")
+          cat_idx = cat_options.index(cur_cat) if cur_cat in cat_options else 0
+          with st.form("form_edit_ep"):
+            c1, c2 = st.columns([2, 1])
+            c1.text_input("Preset Name", value=sel_ep_edit, disabled=True)
+            ed_ep_cat = c2.selectbox("Category", options=cat_options, index=cat_idx)
+            c3, c4 = st.columns([2, 1])
+            ed_ep_desc = c3.text_input("Description", value=safe_str(epr.get("Description")))
+            ed_ep_amt = c4.number_input(
+                "Default Amount (MMK)",
+                min_value=0,
+                step=1000,
+                value=int(epr.get("Default Amount", 0) or 0),
+            )
+
+            render_html('<div class="btn-royal-marker"></div>')
+            if st.form_submit_button("🔄 Update Preset", use_container_width=True):
+              updated_df = exp_presets_df.copy()
+              mask = updated_df["Preset Name"] == sel_ep_edit
+              updated_df.loc[mask, "Category"] = ed_ep_cat
+              updated_df.loc[mask, "Description"] = ed_ep_desc
+              updated_df.loc[mask, "Default Amount"] = float(ed_ep_amt)
+              save_expense_presets_df(updated_df)
+              st.toast("Expense Preset Update လုပ်ပြီးပါပြီ!")
+              st.rerun()
+
+      else:
+        if exp_presets_df.empty:
+          st.info("ဖျက်ရန် Preset မရှိသေးပါ။")
+        else:
+          sel_ep_del = st.selectbox(
+              "ဖျက်လိုသော Preset ကို ရွေးပါ",
+              options=exp_presets_df["Preset Name"].tolist(),
+              key="sel_ep_del_box",
+          )
+          confirm_ep_del = st.checkbox(
+              f"⚠️ {sel_ep_del} ကို ဖျက်ရန် သေချာပါသည်",
+              key="chk_ep_del_confirm",
+          )
+          with st.form("form_del_ep"):
+            render_html('<div class="btn-danger-marker"></div>')
+            if st.form_submit_button("🗑️ Confirm Delete Preset", use_container_width=True):
+              if not confirm_ep_del:
+                st.warning("ကျေးဇူးပြု၍ အတည်ပြု အမှန်ခြစ်ကို အရင်ခြစ်ပေးပါ။")
+              else:
+                updated_df = exp_presets_df[exp_presets_df["Preset Name"] != sel_ep_del].reset_index(drop=True)
+                save_expense_presets_df(updated_df)
+                st.toast("Expense Preset ကို ဖျက်ပြီးပါပြီ!")
+                st.rerun()
 
 
 # =========================================================
